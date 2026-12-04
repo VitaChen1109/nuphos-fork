@@ -48,15 +48,37 @@ import ai.nuphos.android.model.OnboardingConnectors
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ConnectorsStore
+import ai.nuphos.android.session.PersonalCredentialIntents
+import ai.nuphos.android.session.PersonalSignIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
+ * One Connect button: a tour tool or a team connector by its key. [connector] is null for the
+ * member's own account (Gmail, Google Drive, Google Calendar), as iOS `OnboardingConnectorActions.Item`.
+ * A Bot made before the tour narrowed its tools may still hold a team connector outside the table.
+ */
+internal class OnboardingConnectorItem(val key: String, val title: String, val connector: ConnectorProvider?) {
+    /** The selection the Bot's session gets once it is connected. */
+    val selectionKey: String? get() = if (connector == null) "personalCredentialIds" else CredentialCatalog.CONNECT_KEYS[key]
+
+    companion object {
+        fun of(key: String): OnboardingConnectorItem? {
+            val tool = OnboardingConnectors.tool(key)
+            if (tool?.kind == OnboardingConnectors.Kind.Personal) return OnboardingConnectorItem(key, tool.title, null)
+            return ConnectorCatalog.named(key)?.let { OnboardingConnectorItem(it.key, it.title, it) }
+        }
+    }
+}
+
+/**
  * The first Bot's chat offers its picked connectors as buttons, as iOS `OnboardingConnectorActions`:
- * Connect runs the same team sign-in as Connectors, then gives the Bot's own session the credential;
- * Try then asks the Bot for a small read-only task with it.
+ * Connect runs the same team sign-in as Connectors, or signs in to the member's own Google account
+ * for Gmail, Google Drive and Google Calendar ([ConnectorsStore.connectPersonal]), then gives the
+ * Bot's own session the credential; Try then asks the Bot for a small read-only task with it.
  */
 @Composable
 internal fun OnboardingConnectorActions(
@@ -73,16 +95,26 @@ internal fun OnboardingConnectorActions(
     val language = OnboardingLanguage.code(LocalConfiguration.current.locales[0])
     var active by remember { mutableStateOf<String?>(null) }
     var choices by remember { mutableStateOf<List<CredentialCatalog.Item>>(emptyList()) }
-    var choosing by remember { mutableStateOf<ConnectorProvider?>(null) }
+    var choosing by remember { mutableStateOf<OnboardingConnectorItem?>(null) }
     var connected by remember { mutableStateOf(setOf<String>()) }
     var tried by remember { mutableStateOf(setOf<String>()) }
     var failure by remember { mutableStateOf<String?>(null) }
 
-    suspend fun available(connector: ConnectorProvider): List<CredentialCatalog.Item> {
+    suspend fun available(connector: OnboardingConnectorItem): List<CredentialCatalog.Item> {
         store.loadCredentialOptions(force = true)
         return store.credentialCatalog?.answering(listOf(connector.key))?.allItems?.filter {
-            !it.unavailable && it.provider.selectionKey == CredentialCatalog.CONNECT_KEYS[connector.key]
+            !it.unavailable && it.provider.selectionKey == connector.selectionKey
         } ?: emptyList()
+    }
+
+    /** Away in the browser, then back. */
+    suspend fun browserClosed() {
+        lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+    }
+
+    fun openBrowser(url: String) {
+        CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
     }
 
     /**
@@ -91,12 +123,8 @@ internal fun OnboardingConnectorActions(
      * finishing, it is cancelled once the app is back.
      */
     suspend fun signIn(connector: ConnectorProvider): Boolean {
-        openConnectorSignIn(connectors, connector) { url ->
-            CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
-        }?.let { failure = it; return false }
-        // Away in the browser, then back.
-        lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
-        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        openConnectorSignIn(connectors, connector, ::openBrowser)?.let { failure = it; return false }
+        browserClosed()
         val settled = withTimeoutOrNull(1500) { snapshotFlow { connectors.pending == null && !connectors.busy }.first { it } }
         if (settled == null) {
             connectors.cancel()
@@ -105,7 +133,20 @@ internal fun OnboardingConnectorActions(
         return connectors.notice == Words(R.string.storetext_connectors_saved)
     }
 
-    suspend fun grant(item: CredentialCatalog.Item, connector: ConnectorProvider) {
+    /**
+     * The member's own account, as iOS `ConnectorsStore.connectPersonal`: true once it is saved. A
+     * closed browser without a return is cancelled quietly; a failure is shown.
+     */
+    suspend fun signInPersonal(connector: OnboardingConnectorItem): Boolean {
+        val result = connectors.connectPersonal(connector.key, target.teamId, open = { url ->
+            PersonalCredentialIntents.callback.value = null
+            openBrowser(url)
+        }) { awaitPersonalReturn(::browserClosed) }
+        if (result is PersonalSignIn.Failed) failure = result.message
+        return result == PersonalSignIn.Saved
+    }
+
+    suspend fun grant(item: CredentialCatalog.Item, connector: OnboardingConnectorItem) {
         try {
             val detail = NuphosApi.conversationDetail(token, target.teamId, target.botId, tail = 1, runtimeState = false)
             val selection = CredentialSelection(detail.credentialAccess ?: JsonValue.Obj(emptyMap()))
@@ -122,15 +163,16 @@ internal fun OnboardingConnectorActions(
         }
     }
 
-    suspend fun connect(connector: ConnectorProvider) {
+    suspend fun connect(connector: OnboardingConnectorItem) {
         if (active != null) return
         active = connector.key
         var items = available(connector)
         if (items.isEmpty()) {
             store.credentialCatalogError?.let { failure = it; active = null; return }
-            if (!signIn(connector)) {
-                // A sign-in closed without finishing says nothing, as iOS.
-                if (failure == null) failure = connectors.actionError
+            val team = connector.connector
+            if (!(if (team == null) signInPersonal(connector) else signIn(team))) {
+                // A sign-in closed without finishing says nothing, as iOS. A personal one already said why.
+                if (team != null && failure == null) failure = connectors.actionError
                 active = null
                 return
             }
@@ -145,7 +187,7 @@ internal fun OnboardingConnectorActions(
 
     // Each tour tool's own small read-only task in the chat's language, as iOS `tryPrompt`. A Bot made
     // before the tour narrowed its tools may still hold another connector, which gets a general ask.
-    fun tryConnector(connector: ConnectorProvider) {
+    fun tryConnector(connector: OnboardingConnectorItem) {
         val english = OnboardingLanguage.englishName(language)
         val tool = OnboardingConnectors.tool(connector.key)
         val prompt = if (tool != null) resources.getString(tool.tryPrompt) else {
@@ -161,7 +203,7 @@ internal fun OnboardingConnectorActions(
             .padding(horizontal = 16.dp, vertical = 4.dp).testTag("onboarding.connectors"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (connector in target.connectorKeys.mapNotNull(ConnectorCatalog::named)) {
+        for (connector in target.connectorKeys.mapNotNull(OnboardingConnectorItem::of)) {
             if (connector.key in connected) {
                 if (connector.key !in tried) OutlinedButton(onClick = { tryConnector(connector) }, contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Text(stringResource(R.string.onboarding_connector_try, connector.title))
@@ -221,4 +263,16 @@ internal suspend fun openConnectorSignIn(connectors: ConnectorsStore, connector:
         connectors.cancel(message)
         message
     }
+}
+
+/**
+ * Waits for the personal sign-in's `nuphos://personal-credential` return once the browser is
+ * [closed]: null when it closed without one, as a cancelled sign-in. The Activity hands the return
+ * over ([PersonalCredentialIntents]) before the app resumes, so a short wait is enough.
+ */
+internal suspend fun awaitPersonalReturn(closed: suspend () -> Unit, wait: Long = 1500): String? {
+    closed()
+    val uri = withTimeoutOrNull(wait) { PersonalCredentialIntents.callback.filterNotNull().first() }
+    PersonalCredentialIntents.callback.value = null
+    return uri
 }
