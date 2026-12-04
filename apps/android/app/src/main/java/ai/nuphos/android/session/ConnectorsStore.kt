@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import ai.nuphos.android.data.ConnectorHttpFailure
 import ai.nuphos.android.data.ConnectorTransport
 import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.data.PersonalCredentialTransport
 import ai.nuphos.android.model.*
 import kotlinx.coroutines.CancellationException
 import java.security.SecureRandom
@@ -20,8 +21,11 @@ class ConnectorsStore(
     private val transport: ConnectorTransport,
     private val storage: ConnectorPendingStorage? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    private val personal: PersonalCredentialTransport? = transport as? PersonalCredentialTransport,
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
+    /** The provider whose personal sign-in is underway ([connectPersonal]), one at a time as iOS. */
+    var connectingPersonal: String? by mutableStateOf(null); private set
     var team: Team? by mutableStateOf(null); private set
     var inventory by mutableStateOf(ConnectorInventory()); private set
     var phase by mutableStateOf(Phase.Idle); private set
@@ -156,6 +160,52 @@ class ConnectorsStore(
             if (same(selected, operation)) actionError = Words(R.string.storetext_connectors_start_failed)
             null
         } finally { if (same(selected, operation)) busy = false }
+    }
+    /**
+     * Signs in to the member's own account for [provider] (e.g. "gmail"), as iOS
+     * `ConnectorsStore.connectPersonal` and the desktop's Connectors page: `start` names the team whose
+     * Google OAuth client it uses, [open] shows the authorize URL, and [returned] waits for the
+     * `nuphos://personal-credential?provider&state&code` return (null when the browser was closed
+     * without one). The return must name this provider and state; `complete` then claims the staged
+     * grant with its one-time code. Any member may do this, unlike a team connector. Both routes
+     * need step-up, which [ai.nuphos.android.data.StepUpInterceptor] asks for.
+     */
+    suspend fun connectPersonal(
+        provider: String,
+        teamId: String,
+        open: (String) -> Unit,
+        returned: suspend () -> String?,
+    ): PersonalSignIn {
+        val api = personal ?: return PersonalSignIn.Failed(Words(R.string.storetext_connectors_start_failed))
+        if (connectingPersonal != null) return PersonalSignIn.Cancelled
+        connectingPersonal = provider
+        try {
+            val response = try {
+                api.request("POST", "personal-credentials/$provider/start", JsonValue.obj("teamId" to JsonValue.Str(teamId)))
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val url = response?.get("authorizeUrl")?.stringValue?.takeIf(::validHttpUrl)
+            val state = response?.get("state")?.stringValue?.takeIf(String::isNotEmpty)
+            if (url == null || state == null) return PersonalSignIn.Failed(Words(R.string.storetext_connectors_start_failed))
+            try { open(url) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                return PersonalSignIn.Failed(Words(R.string.connectors_browser_failed))
+            }
+            val uri = returned() ?: return PersonalSignIn.Cancelled
+            val query = PersonalCredentialCallback.query(uri) ?: return PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch))
+            // The provider's own refusal, as iOS `ConnectorOAuth` reports it.
+            (query["error_description"] ?: query["error"])?.let { return PersonalSignIn.Failed(it) }
+            if (query["provider"] != provider || query["state"] != state) {
+                return PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch))
+            }
+            val code = query["code"]?.takeIf(String::isNotEmpty) ?: return PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_no_code))
+            try {
+                api.request("POST", "personal-credentials/$provider/complete", JsonValue.obj("state" to JsonValue.Str(state), "code" to JsonValue.Str(code)))
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                return PersonalSignIn.Failed(Words(R.string.storetext_connectors_auth_unconfirmed))
+            }
+            return PersonalSignIn.Saved
+        } finally {
+            connectingPersonal = null
+        }
     }
     suspend fun cancel(message: String = Words(R.string.storetext_connectors_auth_canceled)) {
         val value = pending ?: return
