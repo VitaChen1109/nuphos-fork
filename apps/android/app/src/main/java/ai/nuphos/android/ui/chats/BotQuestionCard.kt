@@ -187,6 +187,9 @@ private fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?) 
     }
 }
 
+/** Stand-in with main's behavior, for gate 1 only: GitHub and Linear named, every other id as sent. */
+internal fun ownCredentialName(id: String): String = if (id == "github") "GitHub" else if (id == "linear") "Linear" else id
+
 /** More than about four lines of text, as #2879 cuts the body: shown collapsed until asked for. */
 internal fun isLongBody(text: String): Boolean = text.trim().lines().size > 4 || text.length > 240
 
