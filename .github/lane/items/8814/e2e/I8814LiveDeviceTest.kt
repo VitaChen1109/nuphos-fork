@@ -15,15 +15,23 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ConversationLink
+import ai.nuphos.android.ui.theme.AttentionDark
+import ai.nuphos.android.ui.theme.AttentionLight
+import ai.nuphos.android.ui.theme.DangerDark
+import ai.nuphos.android.ui.theme.DangerLight
+import ai.nuphos.android.ui.theme.SuccessDark
+import ai.nuphos.android.ui.theme.SuccessLight
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class I8814LiveDeviceTest {
@@ -70,13 +78,15 @@ class I8814LiveDeviceTest {
         check(found == words.keys) { "Rows read: $found" }
     }
 
+    /** Which status colour of the app this is, in the theme of this phase. More than 2 of 255 away from each of them is "other". */
     private fun kind(pixel: Int): String {
-        val hsv = FloatArray(3).also { Color.colorToHSV(pixel, it) }
+        val (green, red, orange) =
+            if (phase.endsWith("dark")) listOf(SuccessDark, DangerDark, AttentionDark) else listOf(SuccessLight, DangerLight, AttentionLight)
+        fun near(token: Int) = listOf(16, 8, 0).all { abs((pixel shr it and 0xFF) - (token shr it and 0xFF)) <= 2 }
         return when {
-            hsv[1] < 0.4f -> "grey"
-            hsv[0] < 18f || hsv[0] > 340f -> "red"
-            hsv[0] in 20f..52f -> "orange"
-            hsv[0] in 80f..180f -> "green"
+            near(green.toArgb()) -> "green"
+            near(red.toArgb()) -> "red"
+            near(orange.toArgb()) -> "orange"
             else -> "other"
         }
     }
