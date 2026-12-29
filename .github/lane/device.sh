@@ -19,6 +19,8 @@ properties=("-Pandroid.testInstrumentationRunnerArguments.class=$chosen")
 for pair in "$@"; do properties+=("-Pandroid.testInstrumentationRunnerArguments.$pair"); done
 ./gradlew --no-daemon :app:connectedDebugAndroidTest "${properties[@]}"
 status=$?
+# Why the app died, which the results leave out.
+if [ $status -ne 0 ]; then timeout 20 adb logcat -b crash -d > "$out/crash.txt" || true; fi
 # An emulator that went away by itself, which a failed test can look like.
 if ! timeout 20 adb shell true; then echo "::error::The emulator went away during the tests"; status=1; fi
 exit $status
