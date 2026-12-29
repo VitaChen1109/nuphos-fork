@@ -1,0 +1,50 @@
+{
+  "base": "2f41604ef7f9ce9e15d82004f92bd4a2aa9f3ee7",
+  "head": "9d7b66d1e12d1eb691ba3048820493a74a936e51",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/InboxVoiceAnswerFixtureDeviceTest.kt"
+    ],
+    "device": {
+      "fail": [
+        "InboxVoiceAnswerFixtureDeviceTest#aFormLetsTheScreenTurnOffAfterRecording"
+      ],
+      "pass": [
+        "InboxVoiceAnswerFixtureDeviceTest#dictatedWordsFollowTheTypedOnesAndOnlySendSendsThem",
+        "InboxVoiceAnswerFixtureDeviceTest#theArrowSendsOnceTranscribed",
+        "InboxVoiceAnswerFixtureDeviceTest#theArrowWaitsForTheRestOfAForm",
+        "InboxVoiceAnswerFixtureDeviceTest#theArrowSendsAFormWhoseOtherQuestionsAreAnswered",
+        "InboxVoiceAnswerFixtureDeviceTest#theArrowSendsNothingWithoutATranscript",
+        "InboxVoiceAnswerFixtureDeviceTest#cancelingKeepsTheTypedWords",
+        "InboxVoiceAnswerFixtureDeviceTest#aFailedTranscriptionKeepsTheTypedWordsAndCanBeTriedAgain",
+        "InboxVoiceAnswerFixtureDeviceTest#aTeamWithoutASubscriptionHearsWhyBeforeTheMicrophoneIsTouched",
+        "InboxVoiceAnswerFixtureDeviceTest#aServerWithoutVoiceInputSaysSoBeforeTheMicrophoneIsTouched",
+        "InboxVoiceAnswerFixtureDeviceTest#aRefusedMicrophonePermissionIsExplained",
+        "InboxVoiceAnswerFixtureDeviceTest#leavingTheQuestionStopsRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#closingTheTextBoxStopsRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#aLateTranscriptNeverReachesTheNextQuestion",
+        "InboxVoiceAnswerFixtureDeviceTest#eachQuestionOfAFormIsDictatedOnItsOwn",
+        "InboxVoiceAnswerFixtureDeviceTest#microphoneAndSendFitWithLargeTextAboveTheKeyboard",
+        "InboxVoiceAnswerFixtureDeviceTest#aChatsQuestionCardHasNoMicrophone",
+        "InboxVoiceAnswerFixtureDeviceTest#credentialsAndTheDismissReasonHaveNoMicrophone"
+      ]
+    }
+  },
+  "related": [
+    "ComposerParityFixtureDeviceTest",
+    "DecisionFormFixtureDeviceTest",
+    "HomeNavigationFixtureDeviceTest",
+    "InboxDetailParityFixtureDeviceTest",
+    "InboxVoiceAnswerFixtureDeviceTest",
+    "LiveVoiceCallButtonFixtureDeviceTest",
+    "QuestionCardV2FixtureDeviceTest",
+    "QuestionOtherFixtureDeviceTest",
+    "SecretQuestionFixtureDeviceTest",
+    "TaskComposerParityDeviceTest",
+    "VoiceInputFixtureDeviceTest"
+  ],
+  "shards": 2,
+  "skipped": [
+    "HomeNavigationFixtureDeviceTest#assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer"
+  ]
+}
