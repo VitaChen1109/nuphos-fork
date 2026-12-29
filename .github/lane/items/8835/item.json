@@ -1,6 +1,6 @@
 {
   "base": "cdf60ede817e53f5a29b9c7ec67d1fc404560554",
-  "head": "407d9b526daf709adbcf1cfcb85f3cfdeb4dae0a",
+  "head": "0c4047b403137de9e9f3e45d774747abb5a9aa4d",
   "prove": {
     "files": [
       "apps/android/app/src/androidTest/java/ai/nuphos/android/ConversationLinksFixtureDeviceTest.kt",
