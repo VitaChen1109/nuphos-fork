@@ -1,0 +1,16 @@
+{
+  "base": "cdf60ede817e53f5a29b9c7ec67d1fc404560554",
+  "head": "407d9b526daf709adbcf1cfcb85f3cfdeb4dae0a",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/ToolCardFixtureDeviceTest.kt"
+    ],
+    "patch": "base-standin.patch",
+    "device": {
+      "fail": [
+        "ToolCardFixtureDeviceTest#aDesignLinkedFromAnArtifactSaysToOpenItOnAComputer"
+      ]
+    }
+  },
+  "shards": 1
+}

@@ -1,0 +1,29 @@
+diff --git a/apps/android/app/src/main/java/ai/nuphos/android/session/ConversationLinks.kt b/apps/android/app/src/main/java/ai/nuphos/android/session/ConversationLinks.kt
+index 72ec29f..b3cc357 100644
+--- a/apps/android/app/src/main/java/ai/nuphos/android/session/ConversationLinks.kt
++++ b/apps/android/app/src/main/java/ai/nuphos/android/session/ConversationLinks.kt
+@@ -48,6 +48,12 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
+     }
+ }
+ 
++/** Parent stand-in: today no page is known to need a computer. */
++object ComputerPage {
++    fun matches(value: String): Boolean = value.isEmpty() && value.isNotEmpty()
++    fun matchesIncoming(value: String): Boolean = matches(value)
++}
++
+ /** A new tap supersedes an older one. Completion of an old request cannot consume a new tap. */
+ class PendingConversationLink {
+     data class Request(val sequence: Long, val destination: ConversationLink)
+diff --git a/apps/android/app/src/main/res/values/strings_chat.xml b/apps/android/app/src/main/res/values/strings_chat.xml
+index 84837ac..1a7e5f6 100644
+--- a/apps/android/app/src/main/res/values/strings_chat.xml
++++ b/apps/android/app/src/main/res/values/strings_chat.xml
+@@ -226,6 +226,7 @@
+     <string name="chat_bot_edit_instructions_placeholder">Tell this Bot how to work…</string>
+     <string name="chat_bot_edit_save_failed">Could not save Bot</string>
+     <string name="chat_link_unopenable">Could not open link</string>
++    <string name="chat_link_open_on_computer">Open this in Nuphos on your computer</string>
+     <string name="chat_guest_chats">Teammates’ chats</string>
+     <string name="chat_guest_unknown_sender">Unknown</string>
+     <string name="chat_bot_edit_photo">Photo</string>
