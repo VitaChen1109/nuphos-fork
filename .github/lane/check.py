@@ -304,8 +304,9 @@ def stops(file):
     """Every ANR and crash in the whole device log. Ours fail; those of other apps, such as the launcher, are only listed."""
     lines = file.read_text(errors="replace").splitlines() if file.is_file() else []
     marks = [i for i, line in enumerate(lines) if re.search(r"\blane-log *: flow (begins|ends)$", line)]
-    if [lines[i].split()[-1] for i in marks] != ["begins", "ends"]:
-        bad("the device log does not cover the whole flow, so it cannot show that the app kept running")
+    found = [lines[i].split()[-1] for i in marks]
+    if found != ["begins", "ends"]:
+        bad(f"the device log does not cover the whole flow, so it cannot show that the app kept running; its marks are {found}")
     count = 0
     for i, line in enumerate(lines):
         kind = re.search(r"ANR in |FATAL EXCEPTION|>>> \S+ <<<", line)

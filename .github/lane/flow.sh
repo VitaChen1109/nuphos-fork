@@ -14,9 +14,16 @@ mkdir -p "$out"; : > "$out/phases.tsv"; broken=0
 adb shell settings put global hide_error_dialogs 1
 hidden=$(adb shell settings get global hide_error_dialogs | tr -d '\r')
 if [ "$hidden" != 1 ]; then echo "::error::hide_error_dialogs is '$hidden', not 1"; exit 1; fi
+# Larger than the default before the recorder starts, so that a busy boot does not push lines out before they are read.
+adb logcat -G 16M || { echo "::error::The device log's buffers cannot be made larger"; exit 1; }
 adb logcat -b main,system,crash -v threadtime > "$device_log" 2>/dev/null < /dev/null & recorder=$!
 trap 'kill "$recorder" 2>/dev/null' EXIT
-adb shell log -p i -t lane-log "flow begins"
+# logged <text>: the line has reached the record, which it can only do once the recorder has read what came before it.
+logged() { grep -q "lane-log *: $1" "$device_log"; }
+for _ in $(seq 30); do timeout 20 adb shell log -p i -t lane-log "recorder starts"; sleep 1; logged "recorder starts" && break; done
+timeout 20 adb shell log -p i -t lane-log "flow begins"  # Once: check.py takes exactly one.
+for _ in $(seq 30); do logged "flow begins" && break; sleep 1; done
+logged "flow begins" || { echo "::error::The device log is not being recorded, so the flow does not start"; exit 1; }
 # The setting does not close a window that is already open, such as one from while the emulator booted.
 close_windows() {
   local windows
@@ -29,7 +36,6 @@ close_windows() {
 }
 ready() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$STACK/ready.json" "$1"; }
 open_app() {
-  if [ -n "${notes:-}" ]; then adb logcat -G 16M || exit 1; fi
   adb reverse "tcp:$DEVICE_API_PORT" "tcp:$1" && adb install -r -g "$apks/debug/app-debug.apk" &&
     adb install -r -t "$apks/androidTest/debug/app-debug-androidTest.apk" && close_windows || exit 1
 }
@@ -48,6 +54,6 @@ phase() {
 finish() {
   if ! timeout 20 adb shell true; then echo "::error::The emulator went away during the flow"; broken=1; fi
   timeout 20 adb shell log -p i -t lane-log "flow ends"  # Without it in the record, check.py does not take the record as whole.
-  for _ in $(seq 10); do grep -q 'lane-log *: flow ends' "$device_log" && break; sleep 1; done
+  for _ in $(seq 10); do logged "flow ends" && break; sleep 1; done
   exit "$broken"
 }
