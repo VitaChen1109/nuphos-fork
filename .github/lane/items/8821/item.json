@@ -46,5 +46,60 @@
   "shards": 2,
   "skipped": [
     "HomeNavigationFixtureDeviceTest#assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer"
-  ]
+  ],
+  "e2e": {
+    "stack": "inbox-voice-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "InboxVoiceLiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "light",
+      "dark",
+      "arrow",
+      "leaving",
+      "form"
+    ],
+    "asks": {
+      "stored": 180
+    },
+    "pictures": [
+      "head-light-permission.png",
+      "head-light-idle.png",
+      "head-light-recording.png",
+      "head-light-transcribed.png",
+      "head-light-edited.png",
+      "head-light-sent.png",
+      "head-dark-idle.png",
+      "head-dark-recording.png",
+      "head-dark-transcribed.png",
+      "head-dark-edited.png",
+      "head-dark-sent.png",
+      "head-arrow-recording.png",
+      "head-arrow-sent.png",
+      "head-leaving-reopened.png",
+      "head-form-recording.png",
+      "head-form-closed.png"
+    ],
+    "expect": {
+      "form": [
+        "SCREEN after the recording and the second field are closed: may turn off"
+      ]
+    },
+    "base": {
+      "phases": [
+        "form"
+      ],
+      "pictures": [
+        "base-form-permission.png",
+        "base-form-recording.png",
+        "base-form-closed.png"
+      ],
+      "expect": {
+        "form": [
+          "SCREEN after the recording and the second field are closed: held on"
+        ]
+      }
+    }
+  }
 }
