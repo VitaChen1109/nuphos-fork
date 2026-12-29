@@ -115,13 +115,13 @@ jobs:
           retention-days: 30
 
   related:
-    name: Related device tests (${{ matrix.shard }} of 2)
+    name: Related device tests (${{ matrix.shard }} of 4)
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - *checkout-head
       - *checkout-trial
@@ -136,6 +136,8 @@ jobs:
         run: |
           echo "CLASSES=$(sed 's/^/ai.nuphos.android./' "$TRIAL/related-device-tests.txt" | paste -sd,)" >> "$GITHUB_ENV"
           echo "SHARD_INDEX=$((SHARD - 1))" >> "$GITHUB_ENV"
+      - name: Watch the emulator process
+        run: bash "$TRIAL/watch.sh" start
       - name: Run the related device tests
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -144,16 +146,70 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX -Pandroid.testInstrumentationRunnerArguments.class=$CLASSES
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true -Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX -Pandroid.testInstrumentationRunnerArguments.class=$CLASSES
       - name: Check the results
         if: ${{ !cancelled() }}
-        run: python3 -I "$TRIAL/results.py" green 100 apps/android/app/build/outputs/androidTest-results/connected
+        run: python3 -I "$TRIAL/results.py" green 50 apps/android/app/build/outputs/androidTest-results/connected
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
           name: related-device-tests-${{ matrix.shard }}-${{ github.run_attempt }}
           path: apps/android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml
           retention-days: 30
+      - name: Report on the emulator process
+        if: failure()
+        run: bash "$TRIAL/watch.sh" report
+
+  related-total:
+    name: Related device tests (every test ran)
+    needs: related
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout-trial
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: related-device-tests-*-${{ github.run_attempt }}
+          path: results
+      # The number the first run's two shards were given: 246 and 233.
+      - run: python3 -I "$TRIAL/results.py" total 479 results
+
+  # The first run lost its emulator in this class, as nuphos/nuphos#8583 describes. Same class and app on three
+  # emulator versions: the runner's current one and two older ones.
+  emulator:
+    name: Emulator ${{ matrix.emulator.version }}, one class repeated
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        emulator:
+          - { version: 'current', build: '16970787' }
+          - { version: 'of June 2026', build: '15507667' }
+          - { version: 'of December 2025', build: '14472402' }
+    steps:
+      - *checkout-head
+      - *checkout-trial
+      - *java
+      - *go
+      - *kvm
+      - *sdk
+      - *build
+      - name: Watch the emulator process
+        run: bash "$TRIAL/watch.sh" start
+      - name: Repeat the class
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-build: ${{ matrix.emulator.build }}
+          disable-animations: true
+          script: bash "$TRIAL/repeat.sh" RuntimeControlFixtureDeviceTest 15
+      - name: Report on the emulator process
+        if: ${{ !cancelled() }}
+        run: bash "$TRIAL/watch.sh" report
 
   live:
     name: Real app against a real backend
@@ -192,18 +248,29 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Restore openab
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: openab
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: trial-openab-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/local-runtime/prepare.mjs', 'apps/runtime/openab/**') }}
           path: ~/.cache/nuphos/openab-*/target/*/release/openab
       - name: Stage the local runtime
         working-directory: apps/desktop
         run: node local-runtime/prepare.mjs --targets linux-x64 --require
+      # At once, so that a later step's failure does not lose it.
+      - name: Save openab
+        if: steps.openab.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.openab.outputs.cache-primary-key }}
+          path: ~/.cache/nuphos/openab-*/target/*/release/openab
       - name: Install dependencies
         run: |
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # As in ci.yml, before anything starts Electron: Ubuntu 24.04 keeps it from starting its sandbox otherwise.
+      - name: Let Chrome start its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Download Electron
         working-directory: apps/desktop
         run: |
@@ -216,7 +283,6 @@ jobs:
           done
       - name: Start the backend, MongoDB and file store
         run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           setsid nohup xvfb-run --auto-servernum bun scripts/e2e/people-mention-stack.ts > "$RUNNER_TEMP/stack-output.txt" 2>&1 < /dev/null &
           for _ in $(seq 240); do [ -f "$E2E_ARTIFACTS/people-mention.json" ] && break; sleep 1; done
           if [ ! -f "$E2E_ARTIFACTS/people-mention.json" ]; then tail -30 "$RUNNER_TEMP/stack-output.txt"; exit 1; fi
@@ -235,6 +301,9 @@ jobs:
         run: bash "$TRIAL/ask.sh" stored 60
       - name: Read the mention in the Desktop app
         run: bash "$TRIAL/ask.sh" desktop 420
+      - name: Show the backend's last output
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/stack-output.txt" || true
       - name: Collect the pictures
         if: ${{ !cancelled() }}
         run: |
