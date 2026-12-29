@@ -1,0 +1,186 @@
+{
+  "base": "f19dd4cb5e227a4570cec65f1c859a286343033e",
+  "head": "ef6c48769a80a0606a7b7f423ca8138dd941b49f",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/ChannelListCatchUpFixtureDeviceTest.kt",
+      "apps/android/app/src/test/java/ai/nuphos/android/chats/ChannelTest.kt"
+    ],
+    "unit": {
+      "fail": [
+        "chats.ChannelTest#anOlderReadThatLandsLastIsDropped"
+      ]
+    },
+    "device": {
+      "fail": [
+        "ChannelListCatchUpFixtureDeviceTest#aChangedChatIsReadOnce",
+        "ChannelListCatchUpFixtureDeviceTest#aChatKeptSinceAnEarlierLaunchHasItToo",
+        "ChannelListCatchUpFixtureDeviceTest#aKeptChatHasTheMessageItsPreviewShows",
+        "ChannelListCatchUpFixtureDeviceTest#aReadThatFailsStillShowsTheNewPreview",
+        "ChannelListCatchUpFixtureDeviceTest#aSlowChatHoldsBackNoOther",
+        "ChannelListCatchUpFixtureDeviceTest#anEncryptedTeamsOpenedChatCatchesUpInMemoryOnly",
+        "ChannelListCatchUpFixtureDeviceTest#theRowMovesUpAndTurnsUnreadWithItsPreview"
+      ],
+      "pass": [
+        "ChannelListCatchUpFixtureDeviceTest#aSlowReadHoldsThePreviewOnlySoLong",
+        "ChannelListCatchUpFixtureDeviceTest#aChatNeverOpenedShowsItsPreviewAtOnceAndIsNotRead",
+        "ChannelListCatchUpFixtureDeviceTest#anEncryptedTeamWaitsForNoCopyItCannotWrite",
+        "ChannelListCatchUpFixtureDeviceTest#aChatOnScreenReadsItself"
+      ]
+    }
+  },
+  "related": [
+    "AdaptivePanesFixtureDeviceTest",
+    "BotActionsFixtureDeviceTest",
+    "BotMentionFixtureDeviceTest",
+    "BotOpenReadFixtureDeviceTest",
+    "BotPinsFixtureDeviceTest",
+    "BotShareFixtureDeviceTest",
+    "BotsPageFixtureDeviceTest",
+    "BotsParityFixtureDeviceTest",
+    "ChannelBackWhileSendingDeviceTest",
+    "ChannelEmptyFixtureDeviceTest",
+    "ChannelMembersFlowFixtureDeviceTest",
+    "ChannelMotionFixtureDeviceTest",
+    "ChannelReadFixtureDeviceTest",
+    "ChannelReopenFixtureDeviceTest",
+    "ChannelReplyFailedFixtureDeviceTest",
+    "ChannelSwipeReplyFixtureDeviceTest",
+    "ChannelTranscriptFixtureDeviceTest",
+    "ChannelTypingFixtureDeviceTest",
+    "ChatLaunchCacheFixtureDeviceTest",
+    "ChatsPollFixtureDeviceTest",
+    "HomeChromeParityFixtureDeviceTest",
+    "HomeNavigationFixtureDeviceTest",
+    "LaunchPinsFixtureDeviceTest",
+    "LaunchWithoutNetworkDeviceTest",
+    "LeftTeamListsFixtureDeviceTest",
+    "NewGroupChatFixtureDeviceTest",
+    "RemovedTeamFixtureDeviceTest",
+    "vault.TeamKeyFixtureDeviceTest"
+  ],
+  "shards": 4,
+  "skipped": [
+    "HomeNavigationFixtureDeviceTest#assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer",
+    "vault.TeamKeyFixtureDeviceTest#aRealBackendAndTheDesktopVaultCodeAgree",
+    "vault.TeamKeyFixtureDeviceTest#thePhoneGetsTheKeyThenApprovesAnotherDevice",
+    "vault.TeamKeyFixtureDeviceTest#aPhoneWithoutTheLatestVersionIsRemovedAndCanAskAgain",
+    "vault.TeamKeyFixtureDeviceTest#aKeySwappedAfterTheComparisonGetsNothing",
+    "vault.TeamKeyFixtureDeviceTest#aMemberWhoIsNoAdministratorCannotApprove"
+  ],
+  "e2e": {
+    "stack": "i8665-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8665LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "normal",
+      "disk1",
+      "disk2",
+      "disk3",
+      "slow-light",
+      "slow-dark"
+    ],
+    "pictures": [
+      "head-slow-light-trial1-1-list.png",
+      "head-slow-light-trial1-2-opened-400ms.png",
+      "head-slow-light-trial1-2-opened-800ms.png",
+      "head-slow-light-trial1-2-opened-1500ms.png",
+      "head-slow-light-trial1-3-after.png",
+      "head-slow-light-trial2-1-list.png",
+      "head-slow-light-trial2-2-opened-400ms.png",
+      "head-slow-light-trial2-2-opened-800ms.png",
+      "head-slow-light-trial2-2-opened-1500ms.png",
+      "head-slow-light-trial2-3-after.png",
+      "head-slow-dark-trial1-1-list.png",
+      "head-slow-dark-trial1-2-opened-400ms.png",
+      "head-slow-dark-trial1-2-opened-800ms.png",
+      "head-slow-dark-trial1-2-opened-1500ms.png",
+      "head-slow-dark-trial1-3-after.png",
+      "head-slow-dark-trial2-1-list.png",
+      "head-slow-dark-trial2-2-opened-400ms.png",
+      "head-slow-dark-trial2-2-opened-800ms.png",
+      "head-slow-dark-trial2-2-opened-1500ms.png",
+      "head-slow-dark-trial2-3-after.png"
+    ],
+    "expect": {
+      "normal": [
+        "RESULT memory net=normal immediately=0/10 after2s=0/5"
+      ],
+      "disk1": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "disk2": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "disk3": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "slow-light": [
+        "RESULT memory net=slow immediately=0/10 after2s=0/0",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ],
+      "slow-dark": [
+        "RESULT memory net=slow immediately=0/2 after2s=0/0",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ]
+    },
+    "base": {
+      "phases": [
+        "normal",
+        "disk1",
+        "disk2",
+        "disk3",
+        "slow-light",
+        "slow-dark"
+      ],
+      "pictures": [
+        "base-slow-light-trial1-1-list.png",
+        "base-slow-light-trial1-2-opened-400ms.png",
+        "base-slow-light-trial1-2-opened-800ms.png",
+        "base-slow-light-trial1-2-opened-1500ms.png",
+        "base-slow-light-trial1-3-after.png",
+        "base-slow-light-trial2-1-list.png",
+        "base-slow-light-trial2-2-opened-400ms.png",
+        "base-slow-light-trial2-2-opened-800ms.png",
+        "base-slow-light-trial2-2-opened-1500ms.png",
+        "base-slow-light-trial2-3-after.png",
+        "base-slow-dark-trial1-1-list.png",
+        "base-slow-dark-trial1-2-opened-400ms.png",
+        "base-slow-dark-trial1-2-opened-800ms.png",
+        "base-slow-dark-trial1-2-opened-1500ms.png",
+        "base-slow-dark-trial1-3-after.png",
+        "base-slow-dark-trial2-1-list.png",
+        "base-slow-dark-trial2-2-opened-400ms.png",
+        "base-slow-dark-trial2-2-opened-800ms.png",
+        "base-slow-dark-trial2-2-opened-1500ms.png",
+        "base-slow-dark-trial2-3-after.png"
+      ],
+      "expect": {
+        "normal": [
+          "JUDGE net=normal trials=10 later=5 oldFirstAtOnce=at-least-8"
+        ],
+        "slow-light": [
+          "JUDGE net=slow trials=10 later=0 oldFirstAtOnce=at-least-8",
+          "JUDGE picture trial1 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial1 at=1500ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=1500ms drawn=yes shows=not-new"
+        ],
+        "slow-dark": [
+          "JUDGE picture trial1 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial1 at=1500ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=1500ms drawn=yes shows=not-new"
+        ]
+      }
+    }
+  }
+}
