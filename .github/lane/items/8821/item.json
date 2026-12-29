@@ -1,6 +1,6 @@
 {
   "base": "e6b91afc2ea384b12ae9f4fb46c05453d58cedc4",
-  "head": "e5df961f5d67a9fac7f0621c38b01a1ee2accf15",
+  "head": "80947b6b0021c7e1e76f11686abd39ecc5b7cee8",
   "prove": {
     "files": [
       "apps/android/app/src/androidTest/java/ai/nuphos/android/InboxVoiceAnswerFixtureDeviceTest.kt"
