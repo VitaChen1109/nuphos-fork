@@ -1,0 +1,250 @@
+# Trial: the Android checks a contributor runs before opening a pull request, on standard hosted runners.
+# It runs only for pushes to this branch and tests two fixed commits, not the branch itself.
+name: Trial Android checks
+
+on:
+  push:
+    branches: [trial/android-gha-8789]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-android-gha
+
+env:
+  # The change under test and the commit before it.
+  HEAD_SHA: 9e954d1c8870406f4bfd116fcaac240c4e329f7d
+  PARENT_SHA: e0fed7b0e6ffd7549f23e68b75aad9be3017f004
+  TESTS: apps/android/app/src/androidTest/java/ai/nuphos/android
+  TRIAL: .trial/.github/trial/android
+
+jobs:
+  unit:
+    name: Unit tests, lint and builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - &checkout-head
+        name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - &checkout-trial
+        name: Check out the trial files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .trial
+          sparse-checkout: .github/trial
+          persist-credentials: false
+      - &java
+        name: Set up Java and restore Gradle
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - &go
+        name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - &sdk
+        name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - name: Unit tests, lint and builds
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Check the results
+        if: ${{ !cancelled() }}
+        run: python3 -I "$TRIAL/results.py" green 1 apps/android/app/build/test-results/testDebugUnitTest
+
+  parent:
+    name: New tests on the parent commit (must fail)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the parent commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PARENT_SHA }}
+          persist-credentials: false
+      # The new device test class only; every other file is the parent's.
+      - name: Add the new device tests
+        run: |
+          git fetch --depth=1 origin "$HEAD_SHA"
+          git checkout "$HEAD_SHA" -- "$TESTS/PeopleMentionFixtureDeviceTest.kt"
+          git rev-parse HEAD
+          git status --short
+      - *checkout-trial
+      - *java
+      - *go
+      - &kvm
+        name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - *sdk
+      - &build
+        name: Build the app and its device tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Run the new device tests
+        id: tests
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: apps/android
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.nuphos.android.PeopleMentionFixtureDeviceTest
+      - name: Check that they fail on their assertions
+        run: python3 -I "$TRIAL/results.py" red 8 6 apps/android/app/build/outputs/androidTest-results/connected
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: parent-device-tests-${{ github.run_attempt }}
+          path: apps/android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml
+          retention-days: 30
+
+  related:
+    name: Related device tests (${{ matrix.shard }} of 2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - *checkout-head
+      - *checkout-trial
+      - *java
+      - *go
+      - *kvm
+      - *sdk
+      - *build
+      - name: List the related test classes
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          echo "CLASSES=$(sed 's/^/ai.nuphos.android./' "$TRIAL/related-device-tests.txt" | paste -sd,)" >> "$GITHUB_ENV"
+          echo "SHARD_INDEX=$((SHARD - 1))" >> "$GITHUB_ENV"
+      - name: Run the related device tests
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: apps/android
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX -Pandroid.testInstrumentationRunnerArguments.class=$CLASSES
+      - name: Check the results
+        if: ${{ !cancelled() }}
+        run: python3 -I "$TRIAL/results.py" green 100 apps/android/app/build/outputs/androidTest-results/connected
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: related-device-tests-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: apps/android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml
+          retention-days: 30
+
+  live:
+    name: Real app against a real backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      DEVICE_API_PORT: '18080'
+    steps:
+      - *checkout-head
+      - *checkout-trial
+      - *java
+      - *go
+      - *kvm
+      - *sdk
+      - name: Add the trial's scenario
+        run: |
+          cp "$TRIAL/PeopleMentionLiveDeviceTest.kt" "$TESTS/"
+          cp "$TRIAL/people-mention-stack.ts" scripts/e2e/
+          mkdir -p "$RUNNER_TEMP/stack" "$RUNNER_TEMP/live"
+          echo "E2E_ARTIFACTS=$RUNNER_TEMP/stack" >> "$GITHUB_ENV"
+      # The fictional Firebase configuration is ci.yml's, with no real project behind it.
+      - name: Build the app for a backend on this runner
+        working-directory: apps/android
+        run: |
+          printf '%s' '{"project_info":{"project_number":"123456789012","project_id":"ci-fictional","storage_bucket":"ci-fictional.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"ai.nuphos.android"}},"oauth_client":[],"api_key":[{"current_key":"AIzaFictionalKeyForCiOnly00000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest "-PnuphosDebugApiBaseUrl=http://127.0.0.1:$DEVICE_API_PORT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Restore openab
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: trial-openab-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/local-runtime/prepare.mjs', 'apps/runtime/openab/**') }}
+          path: ~/.cache/nuphos/openab-*/target/*/release/openab
+      - name: Stage the local runtime
+        working-directory: apps/desktop
+        run: node local-runtime/prepare.mjs --targets linux-x64 --require
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd apps/backend && bun install --frozen-lockfile)
+          (cd apps/desktop && pnpm install --frozen-lockfile)
+      - name: Download Electron
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
+      - name: Pull the MongoDB and file store images
+        run: |
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0; do
+            for i in 1 2 3 4 5; do docker pull -q "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+      - name: Start the backend, MongoDB and file store
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          setsid nohup xvfb-run --auto-servernum bun scripts/e2e/people-mention-stack.ts > "$RUNNER_TEMP/stack-output.txt" 2>&1 < /dev/null &
+          for _ in $(seq 240); do [ -f "$E2E_ARTIFACTS/people-mention.json" ] && break; sleep 1; done
+          if [ ! -f "$E2E_ARTIFACTS/people-mention.json" ]; then tail -30 "$RUNNER_TEMP/stack-output.txt"; exit 1; fi
+          docker ps --format '{{.Image}} {{.Status}}'
+          df -h / | tail -1; free -m | sed -n 2p
+      - name: Walk through the flow in the real app
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash "$TRIAL/live.sh"
+      - name: Read what the backend stored
+        run: bash "$TRIAL/ask.sh" stored 60
+      - name: Read the mention in the Desktop app
+        run: bash "$TRIAL/ask.sh" desktop 420
+      - name: Collect the pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cp "$E2E_ARTIFACTS"/{stored,desktop}.json "$E2E_ARTIFACTS"/desktop-*.png "$RUNNER_TEMP/live/" || true
+          touch "$E2E_ARTIFACTS/done"
+          df -h / | tail -1
+      # Not the stack's own directory, which holds its sign-ins.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: live-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/live
+          retention-days: 30
