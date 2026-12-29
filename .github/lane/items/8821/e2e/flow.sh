@@ -14,7 +14,13 @@ if [ "$SIDE" = head ]; then
   adb shell cmd uimode night no; sleep 2
   voice arrow arrow
   voice leaving leaving
+  voice waits waits
 fi
 voice form form
+if [ "$SIDE" = head ]; then
+  adb shell cmd uimode night yes; sleep 2
+  voice waiting-dark waiting
+  adb shell cmd uimode night no; sleep 2
+fi
 adb pull "/sdcard/Android/data/$app/files/inbox-voice/." "$out/" || broken=1
 finish

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -219,6 +220,72 @@ class InboxVoiceLiveDeviceTest {
         // The item says which it has to be on each side.
         note("SCREEN after the recording and the second field are closed: ${if (awake()) "held on" else "may turn off"}")
         shoot("closed")
+    }
+
+    private fun fields() = nodes().filter { it.tag() == "bot-question-answer" }
+    private fun typeAt(index: Int, value: String) {
+        val field = fields().getOrNull(index) ?: stuck("no field $index")
+        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        })) { "Field $index was not set" }
+        until("the words in field $index") { fields().getOrNull(index)?.text?.toString() == value }
+    }
+    private fun stillAsked(moment: String) {
+        Thread.sleep(2_000)
+        if (byTag("inbox-detail") == null || byTag("composer-voice-bar") == null) stuck("the form did not wait: $moment")
+        note("WAITS $moment: still open; Send enabled=${byTag("bot-question-send")?.isEnabled}")
+    }
+
+    /** Send, and Return in the other field, touched while the first field of a complete form records and is transcribed. */
+    @Test fun waits() {
+        tap("the form") { nodes().firstOrNull { node -> node.words().any { question("waits") in it } } }
+        until("both questions") { nodes().count { it.tag() == "bot-question-other" } == 2 }
+        other(0)
+        until("the first field") { fields().size == 1 }
+        other(1)
+        until("both fields") { fields().size == 2 }
+        typeAt(0, "Not yet.")
+        typeAt(1, "Not yet. Ask Grace.")
+        until("Send") { byTag("bot-question-send")?.isEnabled == true }
+        record()
+        shoot("recording")
+        tapTag("bot-question-send")
+        stillAsked("Send while recording")
+        tapText(FINISH)
+        until("the transcription") { byText("Transcribing…") != null }
+        tapTag("bot-question-send")
+        stillAsked("Send while transcribing")
+        shoot("transcribing")
+        tapTag("bot-question-answer")
+        Thread.sleep(1_000)
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) ui.injectInputEvent(KeyEvent(action, KeyEvent.KEYCODE_ENTER), true)
+        stillAsked("Return while transcribing")
+        until("Send again", 60_000) { byTag("bot-question-send")?.isEnabled == true }
+        if (ui.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD })
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        until("the transcript in the first field") { fields().firstOrNull()?.text?.toString() == "Not yet. $said" }
+        shoot("transcribed")
+        tapTag("bot-question-send")
+        until("the form to be answered", 30_000) { !seen(question("waits")) }
+        note("sent by one touch on Send")
+        shoot("sent")
+    }
+
+    /** The waiting Send in the other theme; canceled, it can be used again, and nothing is sent. */
+    @Test fun waiting() {
+        tap("the form") { nodes().firstOrNull { node -> node.words().any { question("form") in it } } }
+        until("both questions") { nodes().count { it.tag() == "bot-question-other" } == 2 }
+        tapText("Blog")
+        other(0)
+        until("the first field") { fields().size == 1 }
+        typeAt(0, "Not yet.")
+        record()
+        stillAsked("Send left alone while recording")
+        shoot("recording")
+        tapText("Cancel voice input")
+        until("Send again") { byTag("bot-question-send")?.isEnabled == true && fields().size == 1 }
+        note("canceled: Send can be used again, words=\"${field()}\"")
+        shoot("canceled")
     }
 
     private companion object {

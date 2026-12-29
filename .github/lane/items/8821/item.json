@@ -1,6 +1,22 @@
 {
-  "base": "cdf60ede817e53f5a29b9c7ec67d1fc404560554",
-  "head": "e6b91afc2ea384b12ae9f4fb46c05453d58cedc4",
+  "base": "e6b91afc2ea384b12ae9f4fb46c05453d58cedc4",
+  "head": "e5df961f5d67a9fac7f0621c38b01a1ee2accf15",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/InboxVoiceAnswerFixtureDeviceTest.kt"
+    ],
+    "device": {
+      "fail": [
+        "InboxVoiceAnswerFixtureDeviceTest#aMultiSelectsSendWaitsForTheRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#aFormsSendWaitsForTheTranscript",
+        "InboxVoiceAnswerFixtureDeviceTest#returnInAnotherFieldWaitsForTheRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#returnInAnotherFieldWaitsForTheTranscript"
+      ],
+      "pass": [
+        "InboxVoiceAnswerFixtureDeviceTest#theArrowSendsAFormWhoseOtherQuestionsAreAnswered"
+      ]
+    }
+  },
   "related": [
     "ComposerParityFixtureDeviceTest",
     "DecisionFormFixtureDeviceTest",
@@ -29,10 +45,12 @@
       "dark",
       "arrow",
       "leaving",
-      "form"
+      "waits",
+      "form",
+      "waiting-dark"
     ],
     "asks": {
-      "stored": 180
+      "stored": 240
     },
     "pictures": [
       "head-light-permission.png",
@@ -50,11 +68,22 @@
       "head-arrow-sent.png",
       "head-leaving-reopened.png",
       "head-form-recording.png",
-      "head-form-closed.png"
+      "head-form-closed.png",
+      "head-waits-recording.png",
+      "head-waits-transcribing.png",
+      "head-waits-transcribed.png",
+      "head-waits-sent.png",
+      "head-waiting-dark-recording.png",
+      "head-waiting-dark-canceled.png"
     ],
     "expect": {
       "form": [
         "SCREEN after the recording and the second field are closed: may turn off"
+      ],
+      "waits": [
+        "WAITS Send while recording: still open; Send enabled=false",
+        "WAITS Send while transcribing: still open; Send enabled=false",
+        "WAITS Return while transcribing: still open; Send enabled=false"
       ]
     }
   }

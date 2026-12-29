@@ -1,4 +1,4 @@
-// The repo's real backend, database, file store and agent host, with five open questions for the Inbox's voice input to answer.
+// The repo's real backend, database, file store and agent host, with six open questions for the Inbox's voice input to answer.
 // Stand-ins: the agent is the repo's scripted fixture, not a model, and calls the real request_user_decision tool, so the backend stores
 // each question as it does any agent's. Speech to text answers one fixed sentence: recognizing real speech is not tested here.
 import { randomUUID } from 'node:crypto'
@@ -22,9 +22,11 @@ process.once('unhandledRejection', bail)
 process.once('SIGTERM', () => void bail('stopped'))
 
 const SAID = 'The security review ends on Friday.'
-const SITES = { light: 'docs site', dark: 'pricing page', arrow: 'help center', other: 'status page', form: 'release notes' }
+const SITES = { light: 'docs site', dark: 'pricing page', arrow: 'help center', other: 'status page', form: 'release notes', waits: 'newsletter' }
 type Key = keyof typeof SITES
 const KEYS = Object.keys(SITES) as Key[]
+/** Asked as two questions on one form. */
+const FORMS: Key[] = ['form', 'waits']
 // Whole or not at all: the runner reads a file as soon as it is there.
 const file = (name: string, value: unknown) => {
   writeFileSync(join(artifacts, `${name}.part`), JSON.stringify(value, null, 2), { mode: 0o600 })
@@ -45,6 +47,8 @@ const stt = Bun.serve({
     heard.push({ bytes: audio.length, mp4: audio.toString('latin1', 4, 8) === 'ftyp' })
     // The test touches nothing for 6 seconds after a transcript it means to edit: nothing may have been answered by itself.
     setTimeout(() => afterTranscript.push(stored()), 3_000)
+    // The fourth recording is the form's that waits: long enough to touch Send and Return while it is transcribed.
+    if (heard.length === 4) await Bun.sleep(20_000)
     return Response.json({ text: SAID, languages: [{ code: 'en' }] })
   },
 })
@@ -82,7 +86,7 @@ for (const key of KEYS) {
     category: 'preference',
     question,
     body: 'The staging checks passed.',
-    ...(key === 'form'
+    ...(FORMS.includes(key)
       ? { questions: [{ question: 'Who writes them?', options: ['Ada', 'Grace'] }, { question: 'Where do they go?', options: ['Blog', 'Email'] }] }
       : { options: ['Today', 'Next week'] }),
   }
@@ -97,7 +101,7 @@ for (const key of KEYS) {
   let open: Asked[] = []
   await until(`the question about the ${SITES[key]}`, async () => (open = openIn(session)).length === 1)
   const [request] = open
-  if (request?.question !== question || (key === 'form' ? request.questions : request.options)?.length !== 2)
+  if (request?.question !== question || (FORMS.includes(key) ? request.questions : request.options)?.length !== 2)
     throw new Error(`The question about the ${SITES[key]} is not stored as asked`)
   asked[key] = { session, id: request.id, question }
   await api('PATCH', `/agent/conversations/${session}/title`, { teamId, title: `Launch the ${SITES[key]}` })
@@ -140,19 +144,19 @@ function woken(key: Key) {
   return told.filter((at) => log.slice(at).some((e) => e.event === 'finish' && e.sessionId === session)).length
 }
 
-const ANSWERED: Key[] = ['light', 'dark', 'arrow']
+const ANSWERED: Key[] = ['light', 'dark', 'arrow', 'waits']
 async function verdict() {
   // The agent is woken with each answer.
-  await until('the agent to be told the three answers', async () => ANSWERED.every((key) => woken(key) > 0)).catch(() => undefined)
+  await until('the agent to be told the four answers', async () => ANSWERED.every((key) => woken(key) > 0)).catch(() => undefined)
   const now = stored()
   const seen = Object.fromEntries(KEYS.map((key) => [key, { ...logged(key), agentTold: woken(key) }])) as Record<Key, ReturnType<typeof logged> & { agentTold: number }>
   const holds = (key: Key, words: string, places = now.holds) => places.some((h) => h.question === key && h.words.startsWith(words))
   const edited = (key: Key) => `Not yet. Security review ends on Friday (${key}).`
   const wrong: string[] = []
   const need = (ok: boolean | undefined, what: string) => void (ok || wrong.push(what))
-  need(heard.length === 3 && heard.every((h) => h.bytes > 0 && h.mp4), 'three recordings are transcribed, and not the one left behind or the canceled one')
+  need(heard.length === 4 && heard.every((h) => h.bytes > 0 && h.mp4), 'four recordings are transcribed, and not the one left behind or the canceled one')
   const [first, second] = afterTranscript
-  need(first?.open.length === 5 && first.holds.length === 0, 'light: nothing is stored before Send')
+  need(first?.open.length === 6 && first.holds.length === 0, 'light: nothing is stored before Send')
   need(second?.open.includes('dark') && !second.holds.some((h) => h.question === 'dark'), 'dark: nothing is stored before Send')
   for (const key of ANSWERED) {
     const { events, posts, agentTold } = seen[key]
@@ -164,12 +168,15 @@ async function verdict() {
     need(now.open.includes(key) && !seen[key].events.length && !seen[key].posts.length && !seen[key].agentTold, `${key}: still open, never answered`)
   for (const key of ['light', 'dark'] as Key[]) need(holds(key, edited(key)), `${key}: the edited words are stored`)
   need(holds('arrow', `Not yet. ${SAID}`), 'arrow: the transcript is stored after the typed words')
-  need(!now.holds.some((h) => h.question !== 'arrow' && h.words.includes(SAID)), 'the unedited transcript is in no other question')
+  need(holds('waits', `Not yet. ${SAID}`), 'waits: the transcript is stored after the typed words')
+  need(holds('waits', 'Not yet. Ask Grace.'), 'waits: the other answer is stored')
+  need(!now.holds.some((h) => h.question === 'waits' && h.words.trim() === 'Not yet.'), 'waits: the typed words are stored nowhere without the transcript')
+  need(!now.holds.some((h) => !['arrow', 'waits'].includes(h.question) && h.words.includes(SAID)), 'the unedited transcript is in no other question')
   return { asMeant: wrong.length === 0, wrong, heard, questions: seen, ...now }
 }
 
 const before = stored()
-if (before.open.length !== 5 || before.holds.length) throw new Error('The questions are not as meant before the app opens')
+if (before.open.length !== 6 || before.holds.length) throw new Error('The questions are not as meant before the app opens')
 file('ready.json', {
   port: new URL(stack.apiUrl).port,
   token: stack.token,
