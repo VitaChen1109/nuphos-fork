@@ -152,6 +152,9 @@ jobs:
       - name: Check the device tests
         if: ${{ !cancelled() && needs.plan.outputs.proof_device == 'true' }}
         run: python3 -I "$LANE/check.py" proof "$ITEM_DIR" device apps/android/app/build/outputs/androidTest-results/connected
+      - name: Check that the device log was captured
+        if: ${{ !cancelled() && needs.plan.outputs.proof_device == 'true' }}
+        run: python3 -I "$LANE/crashlog.py" check "$RUNNER_TEMP/public/device-log-status.txt"
       - &public
         name: Collect the results and check that they can be public
         id: public
@@ -265,6 +268,9 @@ jobs:
       - name: Check that every listed test ran and passed
         if: ${{ !cancelled() }}
         run: python3 -I "$LANE/check.py" device "$ITEM_DIR" "$RUNNER_TEMP/public/listing.txt" apps/android/app/build/outputs/androidTest-results/connected
+      - name: Check that the device log was captured
+        if: ${{ !cancelled() }}
+        run: python3 -I "$LANE/crashlog.py" check "$RUNNER_TEMP/public/device-log-status.txt"
       - *public
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() && steps.public.outcome == 'success' }}
