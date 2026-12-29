@@ -1,0 +1,41 @@
+diff --git a/apps/android/app/src/main/java/ai/nuphos/android/session/ChatSession.kt b/apps/android/app/src/main/java/ai/nuphos/android/session/ChatSession.kt
+index 7274036ee5..aa4772f24e 100644
+--- a/apps/android/app/src/main/java/ai/nuphos/android/session/ChatSession.kt
++++ b/apps/android/app/src/main/java/ai/nuphos/android/session/ChatSession.kt
+@@ -214,6 +214,7 @@ class ChatSession(
+         private set
+     var runtimeObservation by mutableStateOf<RuntimeObservation?>(null)
+         private set
++    internal val liveToolOutput = LiveToolOutput()
+     var cancelRequested by mutableStateOf(false)
+         private set
+     private var observationClock by mutableStateOf(RuntimeObservation.now())
+diff --git a/apps/android/app/src/main/java/ai/nuphos/android/session/LiveToolOutput.kt b/apps/android/app/src/main/java/ai/nuphos/android/session/LiveToolOutput.kt
+new file mode 100644
+index 0000000000..bf9a6f4653
+--- /dev/null
++++ b/apps/android/app/src/main/java/ai/nuphos/android/session/LiveToolOutput.kt
+@@ -0,0 +1,10 @@
++package ai.nuphos.android.session
++
++import ai.nuphos.android.data.JsonValue
++
++/** Local only: the names the new tests use, with the old behaviour. Output frames are ignored. */
++internal data class LiveToolOutput(private val tools: Map<String, Streams> = emptyMap()) {
++    internal data class Streams(val stdout: String = "", val stderr: String = "")
++    fun text(toolCallId: String): String = ""
++    fun receive(frame: JsonValue): LiveToolOutput = this
++}
+diff --git a/apps/android/app/src/main/java/ai/nuphos/android/ui/chat/TaskSummarySheet.kt b/apps/android/app/src/main/java/ai/nuphos/android/ui/chat/TaskSummarySheet.kt
+index 5bf32295bd..091fb413a7 100644
+--- a/apps/android/app/src/main/java/ai/nuphos/android/ui/chat/TaskSummarySheet.kt
++++ b/apps/android/app/src/main/java/ai/nuphos/android/ui/chat/TaskSummarySheet.kt
+@@ -540,7 +540,7 @@ internal data class TaskSummaryWork(
+ 
+ private const val MAX_SUMMARY_OUTPUT = 6_000
+ 
+-internal fun taskSummaryBackground(snapshot: JsonValue?): List<TaskSummaryWork> {
++internal fun taskSummaryBackground(snapshot: JsonValue?, live: ai.nuphos.android.session.LiveToolOutput = ai.nuphos.android.session.LiveToolOutput()): List<TaskSummaryWork> {
+     val terminals = snapshot?.get("tools")?.arrayValue.orEmpty().mapNotNull { tool ->
+         val terminal = tool["terminal"] ?: return@mapNotNull null
+         if (terminal["status"]?.stringValue != "running") return@mapNotNull null

@@ -1,0 +1,95 @@
+{
+  "base": "99946e37ec3b9979d8d743d3e9c864b9bf84ce44",
+  "head": "7d7212aff8180474cb6480e38b1f13b5c005f544",
+  "prove": {
+    "files": [
+      "apps/android/app/src/test/java/ai/nuphos/android/TaskSummaryWorkTest.kt",
+      "apps/android/app/src/test/java/ai/nuphos/android/session/LiveToolOutputTest.kt"
+    ],
+    "patch": "base-standin.patch",
+    "unit": {
+      "fail": [
+        "TaskSummaryWorkTest#liveOutputComesBeforeTheStoredOutputAndIsCutTheSameWay",
+        "session.LiveToolOutputTest#aRunningCommandShowsWhatItPrintsAsItPrintsIt",
+        "session.LiveToolOutputTest#aCommandThatEndsLeavesNothingBehind",
+        "session.LiveToolOutputTest#readingTheSameRunAgainDoesNotRepeatIt",
+        "session.LiveToolOutputTest#onlyTheNewestPartOfALongOutputIsKept"
+      ],
+      "pass": [
+        "TaskSummaryWorkTest#listsRunningTerminalsAndUnfinishedAsyncTasksOnce",
+        "TaskSummaryWorkTest#longTerminalOutputKeepsTheTailAndMarksItTruncated",
+        "TaskSummaryWorkTest#revokingConsentDuringAReadStopsTheRemainingRequests",
+        "TaskSummaryWorkTest#switchingTeamsBetweenPollsPreventsTheNextPoll",
+        "TaskSummaryWorkTest#aPullReadsEverythingOnceInOrder",
+        "TaskSummaryWorkTest#aPullStopsReadingWhenAccessGoes",
+        "TaskSummaryWorkTest#nothingHereYetShowsOnlyOnceATaskHasAnsweredEmpty",
+        "TaskSummaryWorkTest#archiveIsOffForAnArchivedTaskAndWithoutPermission"
+      ]
+    }
+  },
+  "related": [
+    "BotDesktopFixtureDeviceTest",
+    "ConversationWatchFixtureDeviceTest",
+    "InboxQuestionLinksFixtureDeviceTest"
+  ],
+  "shards": 2,
+  "skipped": [],
+  "e2e": {
+    "stack": "i8609-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8609LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android",
+      "i8609-ticker.mjs": "scripts/e2e"
+    },
+    "phases": [
+      "light",
+      "dark"
+    ],
+    "pictures": [
+      "head-light-open.png",
+      "head-light-later.png",
+      "head-light-ended.png",
+      "head-dark-open.png",
+      "head-dark-later.png",
+      "head-dark-ended.png"
+    ],
+    "expect": {
+      "light": [
+        "OUTPUT shown",
+        "LATER grew",
+        "ENDED gone"
+      ],
+      "dark": [
+        "OUTPUT shown",
+        "LATER grew",
+        "ENDED gone"
+      ]
+    },
+    "base": {
+      "phases": [
+        "light",
+        "dark"
+      ],
+      "pictures": [
+        "base-light-open.png",
+        "base-light-later.png",
+        "base-light-ended.png",
+        "base-dark-open.png",
+        "base-dark-later.png",
+        "base-dark-ended.png"
+      ],
+      "expect": {
+        "light": [
+          "OUTPUT none",
+          "LATER did not grow",
+          "ENDED gone"
+        ],
+        "dark": [
+          "OUTPUT none",
+          "LATER did not grow",
+          "ENDED gone"
+        ]
+      }
+    }
+  }
+}
