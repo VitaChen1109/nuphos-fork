@@ -31,6 +31,7 @@ class LaunchChats(private val dir: File) {
 
     /** One login's chats, for a session that holds no token of its own. */
     inner class Login(private val token: String) {
+        fun has(sessionId: String) = file(token, sessionId).isFile
         fun detail(sessionId: String) = this@LaunchChats.detail(token, sessionId)
         fun agents(channelId: String) = this@LaunchChats.agents(token, channelId)
         fun keep(sessionId: String, detail: AgentConversationDetail) = this@LaunchChats.keep(token, sessionId, detail)
