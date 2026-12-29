@@ -1,0 +1,133 @@
+{
+  "base": "cdf60ede817e53f5a29b9c7ec67d1fc404560554",
+  "head": "407d9b526daf709adbcf1cfcb85f3cfdeb4dae0a",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/ConversationLinksFixtureDeviceTest.kt",
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/LinkHandlerDeviceTest.kt",
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/ToolCardFixtureDeviceTest.kt",
+      "apps/android/app/src/test/java/ai/nuphos/android/session/ConversationLinksTest.kt"
+    ],
+    "patch": "base-standin.patch",
+    "unit": {
+      "fail": [
+        "session.ConversationLinksTest#teamPagesWithoutAScreenAreForAComputerTappedOrHandedOver"
+      ],
+      "pass": [
+        "session.ConversationLinksTest#exactConversationPathAndOptionalTrailingSlash",
+        "session.ConversationLinksTest#rejectUntrustedAndAmbiguousUrls",
+        "session.ConversationLinksTest#websiteEnvelopeResolvesToTheSameAuthorizedDestination",
+        "session.ConversationLinksTest#rejectAmbiguousEnvelopesAndNestedOrUntrustedDestinations",
+        "session.ConversationLinksTest#linksThatAlreadyOpenSomewhereAreNotForAComputer",
+        "session.ConversationLinksTest#aSelfHostedServersPagesStillOpenInTheBrowser",
+        "session.ConversationLinksTest#pendingSurvivesLoginAndRecreationAndIsConsumedOnce",
+        "session.ConversationLinksTest#lateCompletionCannotConsumeNewTapAndRestoreCannotReplaceIt",
+        "session.ConversationLinksTest#currentAccountMustHaveMembershipBeforeAnyConversationRead",
+        "session.ConversationLinksTest#authorizedOtherWorkspaceAndConversationAreReadBeforeResolution",
+        "session.ConversationLinksTest#resolutionCarriesTheDetailKindSoAChatOpensAsAChat",
+        "session.ConversationLinksTest#inaccessibleOrDeletedConversationNeverResolves",
+        "session.ConversationLinksTest#identityOrWorkspaceChangeFencesMembershipAndConversationResponses"
+      ]
+    },
+    "device": {
+      "fail": [
+        "ConversationLinksFixtureDeviceTest#aDesignHandedOverByTheWebsiteSaysToOpenItOnAComputerOnce",
+        "LinkHandlerDeviceTest#aPageForAComputerSaysSoAndLeavesOtherLinksToTheBrowser",
+        "ToolCardFixtureDeviceTest#aDesignLinkedFromAnArtifactSaysToOpenItOnAComputer"
+      ]
+    }
+  },
+  "related": [
+    "ChannelLinksFixtureDeviceTest",
+    "ConversationLinksFixtureDeviceTest",
+    "InboxQuestionLinksFixtureDeviceTest",
+    "LinkHandlerDeviceTest",
+    "MessageLinkFixtureDeviceTest",
+    "ToolCardFixtureDeviceTest"
+  ],
+  "shards": 2,
+  "skipped": [
+    "ConversationLinksFixtureDeviceTest#simulatedWindowResizeKeepsSelectionAndNextChatLoads"
+  ],
+  "e2e": {
+    "stack": "i8835-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8835LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "light",
+      "dark",
+      "own-server"
+    ],
+    "pictures": [
+      "head-light-chat.png",
+      "head-light-tap.png",
+      "head-light-handoff.png",
+      "head-dark-chat.png",
+      "head-dark-tap.png",
+      "head-dark-handoff.png",
+      "head-own-server-chat.png",
+      "head-own-server-tap.png",
+      "head-own-server-handoff.png"
+    ],
+    "expect": {
+      "light": [
+        "TAP says Open this in Nuphos on your computer",
+        "TAP stays in the app",
+        "HANDOFF says Open this in Nuphos on your computer",
+        "RETURN says nothing"
+      ],
+      "dark": [
+        "TAP says Open this in Nuphos on your computer",
+        "TAP stays in the app",
+        "HANDOFF says Open this in Nuphos on your computer",
+        "RETURN says nothing"
+      ],
+      "own-server": [
+        "TAP says nothing",
+        "TAP leaves the app",
+        "HANDOFF says nothing",
+        "RETURN says nothing"
+      ]
+    },
+    "base": {
+      "phases": [
+        "light",
+        "dark",
+        "own-server"
+      ],
+      "pictures": [
+        "base-light-chat.png",
+        "base-light-tap.png",
+        "base-light-handoff.png",
+        "base-dark-chat.png",
+        "base-dark-tap.png",
+        "base-dark-handoff.png",
+        "base-own-server-chat.png",
+        "base-own-server-tap.png",
+        "base-own-server-handoff.png"
+      ],
+      "expect": {
+        "light": [
+          "TAP says nothing",
+          "TAP leaves the app",
+          "HANDOFF says nothing",
+          "RETURN says nothing"
+        ],
+        "dark": [
+          "TAP says nothing",
+          "TAP leaves the app",
+          "HANDOFF says nothing",
+          "RETURN says nothing"
+        ],
+        "own-server": [
+          "TAP says nothing",
+          "TAP leaves the app",
+          "HANDOFF says nothing",
+          "RETURN says nothing"
+        ]
+      }
+    }
+  }
+}
