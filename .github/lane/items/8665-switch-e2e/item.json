@@ -1,0 +1,181 @@
+{
+  "base": "fcd085120f7085fa0f6078308393c6ee6b740c88",
+  "head": "938a92e98f64a1acbdd290f26b301b6817f85c91",
+  "e2e": {
+    "stack": "i8665-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8665LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "normal",
+      "disk1",
+      "disk2",
+      "disk3",
+      "slow-light",
+      "slow-dark",
+      "switch",
+      "switch-light",
+      "switch-dark",
+      "retry1",
+      "retry2",
+      "retry3"
+    ],
+    "pictures": [
+      "head-slow-light-trial1-1-list.png",
+      "head-slow-light-trial1-2-opened-400ms.png",
+      "head-slow-light-trial1-2-opened-800ms.png",
+      "head-slow-light-trial1-2-opened-1500ms.png",
+      "head-slow-light-trial1-3-after.png",
+      "head-slow-light-trial2-1-list.png",
+      "head-slow-light-trial2-2-opened-400ms.png",
+      "head-slow-light-trial2-2-opened-800ms.png",
+      "head-slow-light-trial2-2-opened-1500ms.png",
+      "head-slow-light-trial2-3-after.png",
+      "head-slow-dark-trial1-1-list.png",
+      "head-slow-dark-trial1-2-opened-400ms.png",
+      "head-slow-dark-trial1-2-opened-800ms.png",
+      "head-slow-dark-trial1-2-opened-1500ms.png",
+      "head-slow-dark-trial1-3-after.png",
+      "head-slow-dark-trial2-1-list.png",
+      "head-slow-dark-trial2-2-opened-400ms.png",
+      "head-slow-dark-trial2-2-opened-800ms.png",
+      "head-slow-dark-trial2-2-opened-1500ms.png",
+      "head-slow-dark-trial2-3-after.png",
+      "head-switch-light-trial1-1-list.png",
+      "head-switch-light-trial1-2-opened-400ms.png",
+      "head-switch-light-trial1-2-opened-800ms.png",
+      "head-switch-light-trial1-2-opened-1500ms.png",
+      "head-switch-light-trial1-3-after.png",
+      "head-switch-light-trial2-1-list.png",
+      "head-switch-light-trial2-2-opened-400ms.png",
+      "head-switch-light-trial2-2-opened-800ms.png",
+      "head-switch-light-trial2-2-opened-1500ms.png",
+      "head-switch-light-trial2-3-after.png",
+      "head-switch-dark-trial1-1-list.png",
+      "head-switch-dark-trial1-2-opened-400ms.png",
+      "head-switch-dark-trial1-2-opened-800ms.png",
+      "head-switch-dark-trial1-2-opened-1500ms.png",
+      "head-switch-dark-trial1-3-after.png",
+      "head-switch-dark-trial2-1-list.png",
+      "head-switch-dark-trial2-2-opened-400ms.png",
+      "head-switch-dark-trial2-2-opened-800ms.png",
+      "head-switch-dark-trial2-2-opened-1500ms.png",
+      "head-switch-dark-trial2-3-after.png"
+    ],
+    "expect": {
+      "normal": [
+        "RESULT memory net=normal immediately=0/10 after2s=0/5"
+      ],
+      "disk1": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "disk2": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "disk3": [
+        "RESULT disk oldFirst=0/1"
+      ],
+      "slow-light": [
+        "RESULT memory net=slow immediately=0/10 after2s=0/0",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ],
+      "slow-dark": [
+        "RESULT memory net=slow immediately=0/2 after2s=0/0",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ],
+      "switch": [
+        "JUDGE switched net=normal trials=5 oldFirst=never"
+      ],
+      "switch-light": [
+        "JUDGE switched net=slow trials=2 oldFirst=never",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ],
+      "switch-dark": [
+        "JUDGE switched net=slow trials=2 oldFirst=never",
+        "JUDGE picture trial1 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial1 at=1500ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=800ms drawn=yes shows=new",
+        "JUDGE picture trial2 at=1500ms drawn=yes shows=new"
+      ],
+      "retry1": [
+        "JUDGE retry refused=yes oldFirst=no"
+      ],
+      "retry2": [
+        "JUDGE retry refused=yes oldFirst=no"
+      ],
+      "retry3": [
+        "JUDGE retry refused=yes oldFirst=no"
+      ]
+    },
+    "base": {
+      "phases": [
+        "switch",
+        "switch-light",
+        "switch-dark",
+        "retry1",
+        "retry2",
+        "retry3"
+      ],
+      "pictures": [
+        "base-switch-light-trial1-1-list.png",
+        "base-switch-light-trial1-2-opened-400ms.png",
+        "base-switch-light-trial1-2-opened-800ms.png",
+        "base-switch-light-trial1-2-opened-1500ms.png",
+        "base-switch-light-trial1-3-after.png",
+        "base-switch-light-trial2-1-list.png",
+        "base-switch-light-trial2-2-opened-400ms.png",
+        "base-switch-light-trial2-2-opened-800ms.png",
+        "base-switch-light-trial2-2-opened-1500ms.png",
+        "base-switch-light-trial2-3-after.png",
+        "base-switch-dark-trial1-1-list.png",
+        "base-switch-dark-trial1-2-opened-400ms.png",
+        "base-switch-dark-trial1-2-opened-800ms.png",
+        "base-switch-dark-trial1-2-opened-1500ms.png",
+        "base-switch-dark-trial1-3-after.png",
+        "base-switch-dark-trial2-1-list.png",
+        "base-switch-dark-trial2-2-opened-400ms.png",
+        "base-switch-dark-trial2-2-opened-800ms.png",
+        "base-switch-dark-trial2-2-opened-1500ms.png",
+        "base-switch-dark-trial2-3-after.png"
+      ],
+      "expect": {
+        "switch": [
+          "JUDGE switched net=normal trials=5 oldFirst=mostly"
+        ],
+        "switch-light": [
+          "JUDGE switched net=slow trials=2 oldFirst=mostly",
+          "JUDGE picture trial1 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial1 at=1500ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=1500ms drawn=yes shows=not-new"
+        ],
+        "switch-dark": [
+          "JUDGE switched net=slow trials=2 oldFirst=mostly",
+          "JUDGE picture trial1 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial1 at=1500ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=800ms drawn=yes shows=not-new",
+          "JUDGE picture trial2 at=1500ms drawn=yes shows=not-new"
+        ],
+        "retry1": [
+          "JUDGE retry refused=yes oldFirst=yes"
+        ],
+        "retry2": [
+          "JUDGE retry refused=yes oldFirst=yes"
+        ],
+        "retry3": [
+          "JUDGE retry refused=yes oldFirst=yes"
+        ]
+      }
+    }
+  }
+}
