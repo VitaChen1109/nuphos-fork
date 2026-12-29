@@ -20,14 +20,18 @@ process.once('SIGTERM', () => {
 })
 const stack = await startStack()
 const auth = { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' }
+// The body goes as given: the account and team routes refuse a key they do not know, teamId included.
 const api = async (method: string, path: string, body?: object) => {
   const response = await fetch(`${stack.apiUrl}${path}`, {
     method,
     headers: auth,
-    body: body && JSON.stringify({ teamId: stack.teamId, ...body }),
+    body: body && JSON.stringify(body),
   })
 
-  if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}`)
+  if (!response.ok)
+    throw new Error(
+      `${method} ${path} answered ${String(response.status)}: ${await response.text()}`,
+    )
 
   return (await response.json()) as Record<string, unknown>
 }
@@ -104,20 +108,23 @@ const runtimeOf = async (deviceId: string) => {
 
   return found?.id
 }
+const { teamId } = stack
 const bot = async (title: string, avatar: string, runtimeId?: string) =>
-  String((await api('POST', '/agent/bots', { title, avatar, runtimeId })).sessionId)
+  String((await api('POST', '/agent/bots', { teamId, title, avatar, runtimeId })).sessionId)
 const bots = {
-  atlas: await bot('Atlas', '02-leonardo'),
+  // On the stack's own computer by name: left out, the backend may pick one of the three above.
+  atlas: await bot('Atlas', '02-leonardo', await runtimeOf(stack.agentDeviceIds()[0])),
   scribe: await bot('Scribe', '07-ada', await runtimeOf(studio.deviceId)),
   quill: await bot('Quill', '09-frida', await runtimeOf(design.deviceId)),
   newton: await bot('Newton', '12-newton', await runtimeOf(build.deviceId)),
 }
 const groupChat = String(
-  (await api('POST', '/agent/channels', { title: 'Launch planning', group: true })).sessionId,
+  (await api('POST', '/agent/channels', { teamId, title: 'Launch planning', group: true }))
+    .sessionId,
 )
 
 for (const id of Object.values(bots))
-  await api('POST', `/agent/conversations/${groupChat}/agents`, { sessionId: id })
+  await api('POST', `/agent/conversations/${groupChat}/agents`, { teamId, sessionId: id })
 
 design.send(codex(false))
 studio.close()
