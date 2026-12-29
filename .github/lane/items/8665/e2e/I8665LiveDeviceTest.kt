@@ -179,7 +179,14 @@ class I8665LiveDeviceTest {
 
     // The list already shows a new message; what does the chat show when it opens?
 
-    private class Frame(val at: Long, val old: Boolean, val new: Boolean)
+    /** `empty` counts the message bubbles that have no words yet, and `lastEmpty` says whether the lowest bubble is one of them. */
+    private class Frame(val at: Long, val old: Boolean, val new: Boolean, val bubbles: Int, val empty: Int, val lastEmpty: Boolean)
+
+    private fun hasWords(bubble: SemanticsNode): Boolean {
+        var some = false
+        walk(bubble) { node -> if (node.words().any { it.isNotBlank() }) some = true }
+        return some
+    }
 
     /** On every frame, what the transcript holds: read as the frame starts, so it is what the last one drew. */
     private inner class Watch(val old: String, val new: String) : Choreographer.FrameCallback {
@@ -189,11 +196,20 @@ class I8665LiveDeviceTest {
         @Volatile var on = true
         override fun doFrame(frameTimeNanos: Long) {
             if (!on) return
-            val words = mutableListOf<String>(); var open = false
+            val words = mutableListOf<String>(); val bubbles = mutableListOf<Pair<Float, Boolean>>(); var open = false
             for (view in roots().flatMap(::composeRoots)) walk(view.semanticsOwner.unmergedRootSemanticsNode) { node ->
-                if (node.tag() == "channel-transcript" && node.size.height > 0) { open = true; walk(node) { words += it.words() } }
+                if (node.tag() == "channel-transcript" && node.size.height > 0) {
+                    open = true
+                    walk(node) { part ->
+                        words += part.words()
+                        if (part.tag() == "channel-bubble") bubbles += Pair(part.positionInRoot.y + part.size.height, hasWords(part))
+                    }
+                }
             }
-            if (open) synchronized(seen) { seen += Frame(SystemClock.uptimeMillis(), words.any { old in it }, words.any { new in it }) }
+            if (open) synchronized(seen) {
+                seen += Frame(SystemClock.uptimeMillis(), words.any { old in it }, words.any { new in it },
+                    bubbles.size, bubbles.count { !it.second }, bubbles.maxByOrNull { it.first }?.second == false)
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -268,6 +284,9 @@ class I8665LiveDeviceTest {
         val old = before.any { it.old }; val shown = frames.firstOrNull { it.new }
         note("$name wait=${wait}ms oldFirst=$old tapToOpen=${frames.first().at - tapped}ms tapToNew=${shown?.let { it.at - tapped }}ms " +
             "openToNew=${shown?.let { it.at - frames.first().at }}ms postToPreview=${shownAfter}ms framesWithOnlyOld=${before.count { it.old }}")
+        // Only a record, no rule reads it: a message whose bubble is there without its words yet, or a message that is not there at all?
+        for (frame in before.filter { it.old }.takeLast(3) + listOfNotNull(shown)) note("$name frame afterOpen=${frame.at - frames.first().at}ms " +
+            "new=${frame.new} bubbles=${frame.bubbles} withoutWords=${frame.empty} lowestWithoutWords=${frame.lastEmpty}")
         shots.forEach { keep(name, it, frames.first().at, tapped) }
         if (done == null) stuck("the new message never showed in $name")
         if (old) if (wait > 0) sawLater++ else saw++

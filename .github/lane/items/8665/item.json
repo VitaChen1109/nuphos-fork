@@ -1,6 +1,6 @@
 {
-  "base": "f19dd4cb5e227a4570cec65f1c859a286343033e",
-  "head": "ef6c48769a80a0606a7b7f423ca8138dd941b49f",
+  "base": "cdf60ede817e53f5a29b9c7ec67d1fc404560554",
+  "head": "0a2b235c651910cdb9f01ac484e495157baeb665",
   "prove": {
     "files": [
       "apps/android/app/src/androidTest/java/ai/nuphos/android/ChannelListCatchUpFixtureDeviceTest.kt",
@@ -52,6 +52,7 @@
     "ChatsPollFixtureDeviceTest",
     "HomeChromeParityFixtureDeviceTest",
     "HomeNavigationFixtureDeviceTest",
+    "KeptChatsMembershipFixtureDeviceTest",
     "LaunchPinsFixtureDeviceTest",
     "LaunchWithoutNetworkDeviceTest",
     "LeftTeamListsFixtureDeviceTest",
