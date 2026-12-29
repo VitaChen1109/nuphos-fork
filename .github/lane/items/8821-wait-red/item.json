@@ -1,0 +1,17 @@
+{
+  "base": "e6b91afc2ea384b12ae9f4fb46c05453d58cedc4",
+  "head": "2bd68afce747a923ba61bc9a1c3c578773b4746f",
+  "prove": {
+    "files": ["apps/android/app/src/androidTest/java/ai/nuphos/android/InboxVoiceAnswerFixtureDeviceTest.kt"],
+    "device": {
+      "fail": [
+        "InboxVoiceAnswerFixtureDeviceTest#aMultiSelectsSendWaitsForTheRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#aFormsSendWaitsForTheTranscript",
+        "InboxVoiceAnswerFixtureDeviceTest#returnInAnotherFieldWaitsForTheRecording",
+        "InboxVoiceAnswerFixtureDeviceTest#returnInAnotherFieldWaitsForTheTranscript"
+      ],
+      "pass": ["InboxVoiceAnswerFixtureDeviceTest#theArrowSendsAFormWhoseOtherQuestionsAreAnswered"]
+    }
+  },
+  "shards": 1
+}
