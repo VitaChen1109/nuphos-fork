@@ -1,4 +1,4 @@
-The real backend, MongoDB and file store of stack.ts, with fictional people. Alex, two people who are both called Casey Morgan, and Sam are in one
+// The real backend, MongoDB and file store of stack.ts, with fictional people. Alex, two people who are both called Casey Morgan, and Sam are in one
 // group; Noah is only in the team. The server also looks for "@Name" in the text of a post without ids, which finds both Caseys: only the
 // ids the phone sends can reach one of them, so one mentioned Casey and one not is what shows that the pick itself arrived.
 import { existsSync, rmSync, writeFileSync } from 'node:fs'

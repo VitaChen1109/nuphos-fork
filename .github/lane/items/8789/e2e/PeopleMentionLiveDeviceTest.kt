@@ -1,6 +1,6 @@
 package ai.nuphos.android
 
-The real app against the backend people-mention-stack.ts starts, signed in as one fictional person and
+// The real app against the backend people-mention-stack.ts starts, signed in as one fictional person and
 // driven by touches and typing found through accessibility.
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context

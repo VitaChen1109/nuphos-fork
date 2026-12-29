@@ -1,0 +1,129 @@
+# How often the emulator goes away in the one test class where that was seen, per emulator version. The same app, tests and settings on
+# every runner; only the version differs. Runs when this file changes, as its versions and numbers below are its whole input.
+# A runner stops at the first time its emulator goes away, and is not started again.
+name: Android emulator versions
+
+on:
+  push:
+    branches: [lane/android]
+    paths: [.github/workflows/android-emulator.yml]
+
+permissions:
+  contents: read
+
+env:
+  CLASS: RuntimeControlFixtureDeviceTest
+  ROUNDS: 25
+
+jobs:
+  build:
+    name: Build the app and its device tests once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 9e954d1c8870406f4bfd116fcaac240c4e329f7d
+          persist-credentials: false
+      - name: Set up Java and restore Gradle
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - name: Build the app and its device tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: apks
+          path: apps/android/app/build/outputs/apk
+          if-no-files-found: error
+          retention-days: 3
+
+  repeat:
+    name: Emulator ${{ matrix.emulator.version }}, runner ${{ matrix.runner }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        emulator:
+          - { version: 37.3.10, build: '16970787' }
+          - { version: 36.3.10, build: '14472402' }
+        runner: [1, 2, 3, 4, 5, 6]
+    env:
+      LANE: ${{ github.workspace }}/.lane/.github/lane
+      APKS: ${{ github.workspace }}/apks
+      RECORD: ${{ github.workspace }}/record/${{ matrix.emulator.version }}-${{ matrix.runner }}.tsv
+    steps:
+      - name: Check out the lane
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .lane
+          sparse-checkout: .github/lane
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: apks
+          path: apks
+      - run: mkdir -p record
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Watch the emulator process
+        run: bash "$LANE/watch.sh" start
+      - name: Repeat the class
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-build: ${{ matrix.emulator.build }}
+          disable-animations: true
+          script: emulator -version | head -1; bash "$LANE/repeat.sh" "$CLASS" "$ROUNDS" "$RECORD"
+      - name: Report on the emulator process
+        if: ${{ !cancelled() }}
+        run: bash "$LANE/watch.sh" report
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: record-${{ matrix.emulator.version }}-${{ matrix.runner }}
+          path: record
+          retention-days: 30
+
+  count:
+    name: Count
+    needs: repeat
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: record-*
+          path: records
+          merge-multiple: true
+      - name: Count the rounds per version
+        run: |
+          for version in 37.3.10 36.3.10; do
+            files=$(find records -name "$version-*.tsv")
+            [ -n "$files" ] || { echo "$version: no record" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
+            cat $files | awk -F'\t' -v version="$version" -v runners="$(wc -l <<< "$files")" '
+              { count[$2]++; if ($2 == "gone") tests = tests " " $4 }
+              END { printf "%s: %d runners, %d rounds, %d ok, %d gone, %d failed. Gone in:%s\n\n", version, runners, NR, count["ok"], count["gone"], count["failed"], tests }' |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          done

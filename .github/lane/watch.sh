@@ -47,13 +47,19 @@ kill -- "-$(cat "$out/pid")" 2>/dev/null
   echo "== Core dumps"
   found=$(sudo find "$cores" -type f ! -name "*lane-selftest" | head -3)
   if [ -n "$found" ]; then
-    command -v gdb > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq gdb; } > /dev/null 2>&1
+    # Without the recommended libc6-dbg, which replaces the libc the emulator ran with, so that its names no longer fit.
+    command -v gdb > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gdb; } > /dev/null 2>&1
     while read -r core; do
       sudo ls -l "$core"
       program=$(basename "$core" | cut -d. -f3- | tr '!' /)
       # Function and library names only: no arguments, no locals, no memory, no command line.
-      sudo timeout 300 gdb -batch -nx -ex "set print frame-arguments none" -ex "set print entry-values no" -ex "thread apply all backtrace 25" \
-        "$program" "$core" 2>/dev/null < /dev/null | grep -E '^(Program terminated|Thread [0-9]+|#[0-9]+ )' | sed 's/ (.*) from / from /' | head -250
+      echo "-- The thread that crashed"
+      sudo timeout 200 gdb -batch -nx -iex "set debug-file-directory /none" -x "$here/stack.py" "$program" "$core" 2>&1 < /dev/null |
+        grep -E '^(signal|the address|instruction|pointers|   |Python|[A-Za-z.]*Error)' | cut -c1-300 | head -80
+      echo "-- All threads, it first"
+      sudo timeout 200 gdb -batch -nx -iex "set debug-file-directory /none" -ex "set print frame-arguments none" -ex "set print entry-values no" \
+        -ex "thread apply all -ascending backtrace 12" "$program" "$core" 2>/dev/null < /dev/null |
+        grep -E '^(Program terminated|Thread [0-9]+|#[0-9]+ )' | sed 's/ (.*) from / from /' | cut -c1-220 | head -250
     done <<< "$found"
   else echo none; fi
   sudo rm -rf "$cores"
