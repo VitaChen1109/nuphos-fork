@@ -8,8 +8,8 @@ check.py device <item dir> <listing> <results>       on the head: every test the
 check.py total <item dir> <related dir>              the shards together are the whole list, with every class and new test in it
 check.py lint <base.sarif> <head.sarif>              the head adds no lint issue
 check.py scenario <item dir>                         puts the item's E2E files into the checkout, prints the names of its scripts
-check.py asks <item dir>                             the questions for the running stack, each with its seconds
-check.py e2e <item dir> <output dir>                 every phase, answer and picture of the item is there and as meant
+check.py asks <item dir> base|head                   the questions for the running stack, each with its seconds
+check.py e2e <item dir> base|head <output dir>       every phase, fact, answer and picture of that side is there and as meant
 check.py verdict <item dir>                          the table; anything that failed or did not run fails it (RESULTS: needs as JSON)
 """
 import collections
@@ -56,6 +56,17 @@ def item(directory):
     # The new device tests have to pass on the head as well, so their classes are always among the related ones.
     out["related"] = sorted({*names(raw.get("related", [])), *new})
     return out
+
+
+def sides(e2e):
+    """The E2E runs of an item. The base runs only when the item says what it has to show there."""
+    if not e2e:
+        return {}
+    return {"base": e2e["base"], "head": e2e} if "base" in e2e else {"head": e2e}
+
+
+def expected(e2e, side):
+    return sides(e2e).get(side, {}).get("expect", {})
 
 
 def cases(directory):
@@ -137,17 +148,30 @@ def plan(directory):
         for path in e2e.get("copy", {}).values():
             if not re.fullmatch(r"(apps/android/app/src|scripts/e2e)[\w./-]*", path) or ".." in path:
                 bad(f"e2e.copy goes outside the tests: {path}")
-        for name in [*e2e.get("phases", []), *e2e.get("asks", {}), *e2e.get("pictures", [])]:
-            if not FILE.fullmatch(name):
-                bad(f"not a plain name: {name}")
-        if any(type(s) is not int or not 1 <= s <= 900 for s in e2e.get("asks", {}).values()):
-            bad("e2e.asks takes seconds, 1 to 900")
+        for key in ("phases", "pictures") if "base" in e2e else ():
+            if not e2e["base"].get(key):
+                bad(f"e2e.base.{key} is empty: leave e2e.base out to run on the head only")
+        for side, run in sides(e2e).items():
+            for name in [*run.get("phases", []), *run.get("asks", {}), *run.get("pictures", [])]:
+                if not FILE.fullmatch(name):
+                    bad(f"not a plain name: {name}")
+            if any(type(s) is not int or not 1 <= s <= 900 for s in run.get("asks", {}).values()):
+                bad(f"asks of the {side} takes seconds, 1 to 900")
+            for phase, facts in expected(e2e, side).items():
+                if phase not in run.get("phases", []):
+                    bad(f"expect of the {side} names no phase of it: {phase}")
+                if type(facts) is not list or not facts or any(type(f) is not str or not f or f != " ".join(f.split()) for f in facts):
+                    bad(f"expect of the {side} takes a list of single lines: {phase}")
+        # Otherwise a base that already behaves as the head would pass as reproduced.
+        for one, other in (("base", "head"), ("head", "base")) if "base" in e2e else ():
+            if not any(set(facts) - set(expected(e2e, other).get(phase, facts)) for phase, facts in expected(e2e, one).items()):
+                bad(f"no phase that both sides run expects something of the {one} that it does not expect of the {other}")
     if problems:
         return
     print(f"base={it['base']}\nhead={it['head']}")
     print(f"proof={str(bool(proofs)).lower()}\nproof_device={str(any(it['device'].values())).lower()}\nproof_unit={str(any(it['unit'].values())).lower()}")
     print(f"related={str(bool(it['related'])).lower()}\nshards={it['shards']}\nmatrix={json.dumps(list(range(it['shards'])))}")
-    print(f"e2e={str(bool(e2e)).lower()}")
+    print(f"e2e={str(bool(e2e)).lower()}\nsides={json.dumps(list(sides(e2e)))}")
 
 
 def listing(directory, kind):
@@ -265,13 +289,14 @@ def scenario(directory):
     print(f"STACK_FILE={e2e['stack']}\nFLOW_FILE={e2e['flow']}")
 
 
-def asks(directory):
-    for name, seconds in item(directory)["e2e"].get("asks", {}).items():
+def asks(directory, side):
+    for name, seconds in sides(item(directory)["e2e"])[side].get("asks", {}).items():
         print(name, seconds)
 
 
-def e2e(directory, output):
-    it, out = item(directory)["e2e"], pathlib.Path(output)
+def e2e(directory, side, output):
+    whole, out = item(directory)["e2e"], pathlib.Path(output)
+    it, other = sides(whole)[side], "head" if side == "base" else "base"
     file = out / "phases.tsv"
     phases = [line.split("\t") for line in file.read_text().splitlines()] if file.is_file() else []
     if [p[0] for p in phases] != it["phases"]:
@@ -280,6 +305,16 @@ def e2e(directory, output):
         print(name, outcome)
         if outcome != "PASS":
             bad(f"phase failed: {name}")
+    for phase, facts in expected(whole, side).items():
+        file = out / f"{phase}-notes.txt"
+        noted = file.read_text(errors="replace") if file.is_file() else ""
+        for fact in facts:
+            print(f"{phase}: expects {fact}")
+            if not shows(noted, fact):
+                bad(f"the {side} has to show this in {phase}, and does not: {fact}")
+        for fact in set(expected(whole, other).get(phase, [])) - set(facts):
+            if shows(noted, fact):
+                bad(f"the {side} shows in {phase} what only the {other} should: {fact}")
     for name in it.get("asks", {}):
         answer = out / f"{name}.json"
         if not answer.is_file() or json.loads(answer.read_text()).get("asMeant") is not True:
@@ -292,12 +327,17 @@ def e2e(directory, output):
             print(name, "x".join(map(str, struct.unpack(">II", data[16:24]))))
 
 
+def shows(noted, fact):
+    return re.search(rf"(?<!\S){re.escape(fact)}(?!\S)", noted) is not None
+
+
 def verdict(directory):
     it, needs = item(directory), json.loads(os.environ["RESULTS"])
     proofs = [*it["unit"].values(), *it["device"].values()]
     rows = [("New tests fail on the base", "proof", any(proofs)), ("Unit tests, lint and builds", "unit", True),
             ("No new lint issue", "lint", True), ("Related device tests", "total", bool(it["related"])),
-            ("Real app against a real backend", "e2e", bool(it["e2e"]))]
+            ("Real app against a real backend" + (": old behaviour on the base, new on the head" if "base" in (it["e2e"] or {}) else ""),
+             "e2e", bool(it["e2e"]))]
     lines = ["| Check | Result |", "| --- | --- |"]
     for title, job, given in rows:
         result = needs[job]["result"]

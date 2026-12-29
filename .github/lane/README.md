@@ -1,6 +1,6 @@
 # Android lane
 
-Runs the Android checks a contributor makes before opening a pull request on standard GitHub-hosted runners: the new tests fail on the base, unit tests, lint compared with the base, builds, the related device tests, and an end-to-end flow of the real app against a real backend.
+Runs the Android checks a contributor makes before opening a pull request on standard GitHub-hosted runners: the new tests fail on the base, unit tests, lint compared with the base, builds, the related device tests, and an end-to-end flow of the real app against a real backend. An item can ask for that flow on the base as well, which then has to show the old behaviour.
 
 It is started by hand (`workflow_dispatch`) for one item, and nothing is retried. **Everything here is public**: the commits, this directory, the logs, the artifacts and the pictures. Use fictional data only.
 
@@ -26,13 +26,17 @@ gh workflow run android-lane.yml --ref lane/android -f item=<item>
 | `e2e` field | Meaning |
 | --- | --- |
 | `stack` | Script put in `scripts/e2e` and run there with Bun. It starts the real stack with `startStack()`, writes `ready.json` (with `port`) to `$E2E_ARTIFACTS`, and answers `ask-<name>` until `done` appears. |
-| `flow` | Bash script for the booted emulator. It sources `$LANE/flow.sh` and names each phase. |
+| `flow` | Bash script for the booted emulator. It sources `$LANE/flow.sh` and names each phase. `$SIDE` is `base` or `head`. |
 | `copy` | Other files and the directory each goes to, such as the device test that drives the app. |
 | `phases` | Every phase the flow has to record, in order. |
 | `asks` | Questions for the stack and the seconds to wait. The answer needs `"asMeant": true`. |
 | `pictures` | PNG files the run has to leave. Look at them: nothing checks what they show. |
+| `expect` | Optional: for a phase, the facts its test has to log, each a run of whole words on one line. The flow sets `notes=<log tag>` for them. |
+| `base` | Optional: `phases`, `asks`, `pictures` and `expect` of a second run, on the base. |
 
-`items/8789` is a complete example. `items/check-wrong-names` has a test and a class that do not exist and no E2E: it has to fail.
+With `e2e.base` the same stack, flow and device test also run on the base, on a runner of their own. Give the same phase the same name on both sides. The test records what is on the screen and passes on both; `expect` says what that has to be on each. The base fails when a phase does not pass, when a fact of the old behaviour is missing, or when a fact only the head expects is there: a crash or a timeout never counts as the old behaviour. The plan refuses an item whose two sides expect the same.
+
+`items/8789` is a complete example, and `items/8814` one that also runs on the base. `items/check-wrong-names` has a test and a class that do not exist and no E2E: it has to fail.
 
 ## Reading a run
 

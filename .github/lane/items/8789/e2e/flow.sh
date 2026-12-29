@@ -1,6 +1,6 @@
 #!/bin/bash
 source "$LANE/flow.sh"
-open_app "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$STACK/ready.json")"
+open_app "$(ready port)"
 give_app ready.json
 adb shell cmd uimode night no; phase light-menu "PeopleMentionLiveDeviceTest#menu" -e phase light
 adb shell cmd uimode night yes; phase dark-menu "PeopleMentionLiveDeviceTest#menu" -e phase dark

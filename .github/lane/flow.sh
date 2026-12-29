@@ -1,20 +1,29 @@
 # Sourced by an item's flow script, which runs on the booted emulator from the repository's root.
+#   ready <key>                                   a value of the stack's ready.json
 #   open_app <port>                               the built app, installed, with its fixed address leading to the backend
 #   give_app <file>                               copies $STACK/<file> into the app's own files, by stdin so it is on no command line
 #   phase <name> <Class#test> [am arguments]...   runs one device test and records it; check.py wants every phase of the item
 #   finish                                        ends the script; call it last
+# With notes=<log tag> set before open_app, what a phase logs under that tag is kept in <name>-notes.txt for the item's `expect`.
 set -uo pipefail
 app=ai.nuphos.android out="$RUNNER_TEMP/live" STACK="$E2E_ARTIFACTS" apks=apps/android/app/build/outputs/apk
 mkdir -p "$out"; : > "$out/phases.tsv"; broken=0
+ready() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$STACK/ready.json" "$1"; }
 open_app() {
+  if [ -n "${notes:-}" ]; then adb logcat -G 16M || exit 1; fi
   adb reverse "tcp:$DEVICE_API_PORT" "tcp:$1" && adb install -r -g "$apks/debug/app-debug.apk" &&
     adb install -r -t "$apks/androidTest/debug/app-debug-androidTest.apk" || exit 1
 }
 give_app() { adb shell "run-as $app sh -c 'mkdir -p files && cat > files/$1'" < "$STACK/$1" || exit 1; }
 phase() {
-  local name=$1 test=$2 log="$out/$1.log" started=$SECONDS word=FAIL; shift 2
+  local name=$1 test=$2 log="$out/$1.log" started=$SECONDS word=FAIL mark="lane-phase $1 begins"; shift 2
+  if [ -n "${notes:-}" ]; then adb shell log -p i -t "$notes" "$mark"; fi
   timeout 600 adb shell am instrument -w -e class "$app.$test" "$@" "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$log" 2>&1
   if grep -q '^OK (1 test)' "$log"; then word=PASS; else head -30 "$log"; broken=1; fi
+  if [ -n "${notes:-}" ]; then  # Only what follows this phase's own mark: without it nothing is kept, and the check fails.
+    adb logcat -d -v brief -s "$notes:I" | tr -d '\r' |
+      awk -v mark="$mark" 'index($0, mark) { kept = ""; on = 1; next } on { kept = kept $0 "\n" } END { printf "%s", kept }' > "$out/$name-notes.txt"
+  fi
   printf '%s\t%s\t%s\n' "$name" "$word" "$((SECONDS - started))" | tee -a "$out/phases.tsv"
 }
 finish() {

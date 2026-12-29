@@ -1,0 +1,187 @@
+{
+  "base": "d0452fc738d94b8fc64440cc41b6477e1203c623",
+  "head": "c7063ee501fb0afb039842e792daa4702a36d42f",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/desktop/QuestionDesktopFlowDeviceTest.kt",
+      "apps/android/app/src/test/java/ai/nuphos/android/desktop/DesktopInputRelayTest.kt",
+      "apps/android/app/src/test/java/ai/nuphos/android/desktop/DesktopRecoveryTest.kt"
+    ],
+    "unit": {
+      "fail": [
+        "desktop.DesktopRecoveryTest#aQuestionsScreenTheComputerRefusesSaysWhyOnItsFirstFailure",
+        "desktop.DesktopRecoveryTest#aQuestionsScreenRefusedAfterItsPictureSaysWhyOnceItsRetriesRunOut",
+        "desktop.DesktopRecoveryTest#aComputersScreenRefusedAfterItsPictureSaysWhyOnceItsRetriesRunOut"
+      ],
+      "pass": [
+        "desktop.DesktopRecoveryTest#aRefusedOpenWithoutTheComputersReasonKeepsTheOfflineMessage",
+        "desktop.DesktopRecoveryTest#aRefusedConnectionWithoutTheComputersReasonKeepsTheOfflineMessage"
+      ]
+    },
+    "device": {
+      "fail": [
+        "desktop.QuestionDesktopFlowDeviceTest#aComputerCardSaysWhyTheComputerRefused"
+      ]
+    }
+  },
+  "related": [
+    "BotDesktopFixtureDeviceTest",
+    "RemoveRuntimeFixtureDeviceTest",
+    "RuntimeSignInOnComputerFixtureDeviceTest",
+    "desktop.DesktopViewportDeviceTest"
+  ],
+  "shards": 2,
+  "skipped": [],
+  "e2e": {
+    "stack": "i8815-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8815LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "light-card-refused",
+      "light-card-dropped",
+      "light-computer-dropped",
+      "light-card-offline",
+      "light-card-frozen",
+      "dark-card-refused",
+      "dark-card-dropped",
+      "dark-computer-dropped",
+      "dark-card-offline",
+      "dark-card-frozen",
+      "small-card-refused",
+      "small-card-offline",
+      "small-card-frozen"
+    ],
+    "pictures": [
+      "head-light-card-refused-refused.png",
+      "head-light-card-dropped-refused.png",
+      "head-light-computer-dropped-refused.png",
+      "head-light-card-offline-offline.png",
+      "head-light-card-frozen-frozen.png",
+      "head-dark-card-refused-refused.png",
+      "head-dark-card-dropped-refused.png",
+      "head-dark-computer-dropped-refused.png",
+      "head-dark-card-offline-offline.png",
+      "head-dark-card-frozen-frozen.png",
+      "head-small-card-refused-refused.png",
+      "head-small-card-offline-offline.png",
+      "head-small-card-frozen-frozen.png"
+    ],
+    "expect": {
+      "light-card-refused": [
+        "RESULT reason=1 offline=0 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "light-card-dropped": [
+        "RESULT reason=1 offline=0 server=0",
+        "LAYOUT ok=1"
+      ],
+      "light-computer-dropped": [
+        "RESULT reason=1 offline=0 server=0"
+      ],
+      "light-card-offline": [
+        "RESULT reason=0 offline=0 server=1",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "light-card-frozen": [
+        "RESULT reason=0 offline=1 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "dark-card-refused": [
+        "RESULT reason=1 offline=0 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "dark-card-dropped": [
+        "RESULT reason=1 offline=0 server=0",
+        "LAYOUT ok=1"
+      ],
+      "dark-computer-dropped": [
+        "RESULT reason=1 offline=0 server=0"
+      ],
+      "dark-card-offline": [
+        "RESULT reason=0 offline=0 server=1",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "dark-card-frozen": [
+        "RESULT reason=0 offline=1 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "small-card-refused": [
+        "RESULT reason=1 offline=0 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "small-card-offline": [
+        "RESULT reason=0 offline=0 server=1",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ],
+      "small-card-frozen": [
+        "RESULT reason=0 offline=1 server=0",
+        "LAYOUT ok=1",
+        "CLEARED live=1 text=0"
+      ]
+    },
+    "base": {
+      "phases": [
+        "light-card-refused",
+        "light-card-dropped",
+        "light-computer-dropped",
+        "light-card-offline",
+        "light-card-frozen",
+        "dark-card-refused",
+        "dark-card-offline",
+        "dark-card-frozen"
+      ],
+      "pictures": [
+        "base-light-card-refused-refused.png",
+        "base-light-card-dropped-refused.png",
+        "base-light-computer-dropped-refused.png",
+        "base-light-card-offline-offline.png",
+        "base-light-card-frozen-frozen.png",
+        "base-dark-card-refused-refused.png",
+        "base-dark-card-offline-offline.png",
+        "base-dark-card-frozen-frozen.png"
+      ],
+      "expect": {
+        "light-card-refused": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ],
+        "light-card-dropped": [
+          "RESULT reason=0 offline=0 server=0"
+        ],
+        "light-computer-dropped": [
+          "RESULT reason=0 offline=1 server=0"
+        ],
+        "light-card-offline": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ],
+        "light-card-frozen": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ],
+        "dark-card-refused": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ],
+        "dark-card-offline": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ],
+        "dark-card-frozen": [
+          "RESULT reason=0 offline=0 server=0",
+          "CLEARED live=1 text=0"
+        ]
+      }
+    }
+  }
+}

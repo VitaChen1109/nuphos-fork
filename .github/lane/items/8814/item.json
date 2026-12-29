@@ -1,0 +1,85 @@
+{
+  "base": "86993493bd8b4adf332fa8c788d40831e025a870",
+  "head": "b703959b0c992cb15cfabe9304d67663a0cacdf2",
+  "prove": {
+    "files": [
+      "apps/android/app/src/test/java/ai/nuphos/android/chats/BotPresenceTest.kt"
+    ],
+    "unit": {
+      "fail": [
+        "chats.BotPresenceTest#theMemberListShowsEachStateWithDesktopsWordAndColour"
+      ],
+      "pass": [
+        "chats.BotPresenceTest#theChatsAgentsCarryTheirPresenceAsTheServerSendsIt",
+        "chats.BotPresenceTest#aGroupChatSaysNothingAboutAMemberBotWhoseComputerIsOffline",
+        "chats.BotPresenceTest#aBotsOwnChatShowsTheTasksOfflineStrip",
+        "chats.BotPresenceTest#aBotThatCannotReplyShowsTheSentenceTheBackendSends",
+        "chats.BotPresenceTest#everyRequestAsksForTheAppsLanguageUnlessItAlreadyNamesOne",
+        "chats.BotPresenceTest#aBotOutOfUsageAlsoSaysWhenItCanReplyAgainWhileThatIsStillAhead",
+        "chats.BotPresenceTest#onlyAnOfflineComputerShowsTheStrip"
+      ]
+    }
+  },
+  "related": [
+    "BotBackOnlineFixtureDeviceTest",
+    "BotPresenceStatesFixtureDeviceTest",
+    "BotWakeFixtureDeviceTest",
+    "ChannelMembersFixtureDeviceTest",
+    "ChannelMembersFlowFixtureDeviceTest"
+  ],
+  "shards": 1,
+  "skipped": [],
+  "e2e": {
+    "stack": "i8814-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "I8814LiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "light",
+      "dark"
+    ],
+    "pictures": [
+      "head-light-members.png",
+      "head-dark-members.png"
+    ],
+    "expect": {
+      "light": [
+        "DOT atlas green",
+        "DOT scribe red",
+        "DOT quill orange",
+        "DOT newton red"
+      ],
+      "dark": [
+        "DOT atlas green",
+        "DOT scribe red",
+        "DOT quill orange",
+        "DOT newton red"
+      ]
+    },
+    "base": {
+      "phases": [
+        "light",
+        "dark"
+      ],
+      "pictures": [
+        "base-light-members.png",
+        "base-dark-members.png"
+      ],
+      "expect": {
+        "light": [
+          "DOT atlas green",
+          "DOT scribe red",
+          "DOT quill orange",
+          "DOT newton orange"
+        ],
+        "dark": [
+          "DOT atlas green",
+          "DOT scribe red",
+          "DOT quill orange",
+          "DOT newton orange"
+        ]
+      }
+    }
+  }
+}

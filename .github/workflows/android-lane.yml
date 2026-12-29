@@ -36,6 +36,7 @@ jobs:
       shards: ${{ steps.item.outputs.shards }}
       matrix: ${{ steps.item.outputs.matrix }}
       e2e: ${{ steps.item.outputs.e2e }}
+      sides: ${{ steps.item.outputs.sides }}
     steps:
       - &checkout-lane
         name: Check out the lane
@@ -296,15 +297,24 @@ jobs:
           [ "$PARTS_OK" = success ] || { echo "::error::A part failed"; exit 1; }
 
   e2e:
-    name: Real app against a real backend
+    name: Real app against a real backend (${{ matrix.side }})
     needs: plan
     if: needs.plan.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        side: ${{ fromJSON(needs.plan.outputs.sides) }}
     env:
       DEVICE_API_PORT: '18080'
+      SIDE: ${{ matrix.side }}
     steps:
-      - *checkout-head
+      - name: Check out the base or the head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs[matrix.side] }}
+          persist-credentials: false
       - *checkout-lane
       - *paths
       - *java
@@ -372,8 +382,8 @@ jobs:
       - name: Start the backend, MongoDB and file store
         run: |
           setsid nohup xvfb-run --auto-servernum bun "scripts/e2e/$STACK_FILE" > "$RUNNER_TEMP/stack-output.txt" 2>&1 < /dev/null &
-          for _ in $(seq 240); do [ -f "$E2E_ARTIFACTS/ready.json" ] && break; sleep 1; done
-          [ -f "$E2E_ARTIFACTS/ready.json" ] || { echo "::error::The stack was not ready within 240 s"; exit 1; }
+          for _ in $(seq 600); do [ -f "$E2E_ARTIFACTS/ready.json" ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
+          [ -f "$E2E_ARTIFACTS/ready.json" ] || { echo "::error::The stack stopped, or was not ready within 600 s"; exit 1; }
           python3 -I "$LANE/public.py" mask "$E2E_ARTIFACTS"
           docker ps --format '{{.Image}} {{.Status}}'
           df -h / | tail -1; free -m | sed -n 2p
@@ -389,18 +399,18 @@ jobs:
           script: bash "$ITEM_DIR/e2e/$FLOW_FILE"
       - name: Ask the stack what arrived
         run: |
-          python3 -I "$LANE/check.py" asks "$ITEM_DIR" > "$RUNNER_TEMP/asks.txt"
+          python3 -I "$LANE/check.py" asks "$ITEM_DIR" "$SIDE" > "$RUNNER_TEMP/asks.txt"
           while read -r name seconds; do bash "$LANE/ask.sh" "$name" "$seconds" < /dev/null; done < "$RUNNER_TEMP/asks.txt"
       - *report
       - name: Show the end of the stack's output, without its sign-ins
         if: failure()
         run: tail -40 "$RUNNER_TEMP/stack-output.txt" | cut -c1-400 || true
-      - name: Check the phases, the answers and the pictures
+      - name: Check the phases, the facts, the answers and the pictures
         if: ${{ !cancelled() }}
         run: |
           cp "$E2E_ARTIFACTS"/*.png "$RUNNER_TEMP/live/" 2>/dev/null || true
           touch "$E2E_ARTIFACTS/done"
-          python3 -I "$LANE/check.py" e2e "$ITEM_DIR" "$RUNNER_TEMP/live"
+          python3 -I "$LANE/check.py" e2e "$ITEM_DIR" "$SIDE" "$RUNNER_TEMP/live"
       # Not the stack's own directory, which holds its sign-ins.
       - name: Check that the output can be public
         id: public
@@ -411,7 +421,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() && steps.public.outcome == 'success' }}
         with:
-          name: e2e-${{ github.run_attempt }}
+          name: e2e-${{ matrix.side }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/live
           retention-days: 30
 
