@@ -100,7 +100,8 @@ class I8815LiveDeviceTest {
                 computer("allow")
                 launch()
                 tap("Computers", 45_000) { tagged("home-runtimes") }
-                tap("the computer's Desktop button", 45_000) { desktopButton() }
+                // The local stack has four computers in no fixed order, so this one can be below the edge of the screen.
+                tap("the computer's Desktop button", 45_000) { desktopButton() ?: run { if (tagged("runtime-inventory") != null) swipeUp(hold = 120); null } }
                 live()
                 shoot("live")
                 computer("refuse")
@@ -178,11 +179,13 @@ class I8815LiveDeviceTest {
         val label = all.firstOrNull { config.getString("computer") in it.words() }?.box() ?: return null
         return all.filter { "Desktop" in it.words() && it.box().centerY() >= label.top }.minByOrNull { it.box().top }
     }
-    private fun swipeUp() {
+    /** With `hold` the finger rests before it lifts, so the list stops there instead of flying past a row. */
+    private fun swipeUp(hold: Long = 0) {
         val size = app.resources.displayMetrics
         val x = size.widthPixels / 2f
         val start = SystemClock.uptimeMillis()
         for (step in 0..12) {
+            if (step == 12) Thread.sleep(hold)
             val action = when (step) { 0 -> MotionEvent.ACTION_DOWN; 12 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
             val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, size.heightPixels * (0.8f - 0.03f * step), 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
