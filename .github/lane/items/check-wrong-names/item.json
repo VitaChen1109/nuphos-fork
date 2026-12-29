@@ -1,0 +1,26 @@
+{
+  "base": "e0fed7b0e6ffd7549f23e68b75aad9be3017f004",
+  "head": "9e954d1c8870406f4bfd116fcaac240c4e329f7d",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/PeopleMentionFixtureDeviceTest.kt"
+    ],
+    "unit": {
+      "pass": [
+        "SessionMentionTest#triggersOnlyForTrailingBoundedTokens",
+        "SessionMentionTest#insertionPreservesPrefixAndAddsExactlyOneSpace"
+      ]
+    },
+    "device": {
+      "fail": [
+        "PeopleMentionFixtureDeviceTest#aPickedPersonIsSentAsTheirId",
+        "PeopleMentionFixtureDeviceTest#aNameThatIsNoTest"
+      ]
+    }
+  },
+  "related": [
+    "PeopleMentionFixtureDeviceTest",
+    "NoSuchFixtureDeviceTest"
+  ],
+  "shards": 1
+}

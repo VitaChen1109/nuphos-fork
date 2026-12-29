@@ -1,0 +1,125 @@
+{
+  "base": "e0fed7b0e6ffd7549f23e68b75aad9be3017f004",
+  "head": "9e954d1c8870406f4bfd116fcaac240c4e329f7d",
+  "prove": {
+    "files": [
+      "apps/android/app/src/androidTest/java/ai/nuphos/android/PeopleMentionFixtureDeviceTest.kt"
+    ],
+    "device": {
+      "fail": [
+        "PeopleMentionFixtureDeviceTest#manyPeopleLeaveTheBotsTheirPlacesAndTypingReachesTheRest",
+        "PeopleMentionFixtureDeviceTest#aPickedPersonIsSentAsTheirId",
+        "PeopleMentionFixtureDeviceTest#peopleAreFoundByNameUsernameOrEmail",
+        "PeopleMentionFixtureDeviceTest#someoneDeletedFromTheDraftIsNotSent",
+        "PeopleMentionFixtureDeviceTest#aFailedPostComesBackWithItsMention",
+        "PeopleMentionFixtureDeviceTest#peopleComeFirstWithoutTheViewerOrAnyoneRemoved"
+      ],
+      "pass": [
+        "PeopleMentionFixtureDeviceTest#aChatWithOnlyBotsIsUnchanged",
+        "PeopleMentionFixtureDeviceTest#aChatWhosePeopleCannotBeReadStillOffersItsBots"
+      ]
+    }
+  },
+  "related": [
+    "AccountParityFixtureDeviceTest",
+    "AllSwitchPickerDeviceTest",
+    "BotBackOnlineFixtureDeviceTest",
+    "BotChatConnectFixtureDeviceTest",
+    "BotDesktopFixtureDeviceTest",
+    "BotMentionFixtureDeviceTest",
+    "BotShareFixtureDeviceTest",
+    "BotsPageFixtureDeviceTest",
+    "BotWakeFixtureDeviceTest",
+    "ChannelBackWhileSendingDeviceTest",
+    "ChannelEmptyFixtureDeviceTest",
+    "ChannelEntityRefsFixtureDeviceTest",
+    "ChannelFilesFixtureDeviceTest",
+    "ChannelLinksFixtureDeviceTest",
+    "ChannelMembersFlowFixtureDeviceTest",
+    "ChannelMotionFixtureDeviceTest",
+    "ChannelReadFixtureDeviceTest",
+    "ChannelRecordsFixtureDeviceTest",
+    "ChannelReopenFixtureDeviceTest",
+    "ChannelReplyFailedFixtureDeviceTest",
+    "ChannelSelectTextFixtureDeviceTest",
+    "ChannelSwipeReplyFixtureDeviceTest",
+    "ChannelTableFixtureDeviceTest",
+    "ChannelTranscriptFixtureDeviceTest",
+    "ChannelTypingFixtureDeviceTest",
+    "ChannelUploadProgressFixtureDeviceTest",
+    "ChannelVideoFixtureDeviceTest",
+    "ChatLaunchCacheFixtureDeviceTest",
+    "ComposerAgentFixtureDeviceTest",
+    "ComposerParityFixtureDeviceTest",
+    "ComposerSettingsFixtureDeviceTest",
+    "ComposerVideoAttachmentFixtureDeviceTest",
+    "ContentDropFixtureDeviceTest",
+    "ContentInputFixtureDeviceTest",
+    "DeviceMentionFixtureDeviceTest",
+    "HomeNavigationFixtureDeviceTest",
+    "InboxCitedFileFixtureDeviceTest",
+    "InboxDetailParityFixtureDeviceTest",
+    "InboxListParityFixtureDeviceTest",
+    "InboxQuestionLinksFixtureDeviceTest",
+    "InboxSnoozeFixtureDeviceTest",
+    "LiveVoiceCallButtonFixtureDeviceTest",
+    "ModelSettingsFixtureDeviceTest",
+    "NewGroupChatFixtureDeviceTest",
+    "OwnCredentialCardFixtureDeviceTest",
+    "PeopleMentionFixtureDeviceTest",
+    "PromptSuggestionFixtureDeviceTest",
+    "PullRefreshFixtureDeviceTest",
+    "QueuedStripFixtureDeviceTest",
+    "ReadAloudFixtureDeviceTest",
+    "RequestPathFlowDeviceTest",
+    "ReviewVisualFixtureDeviceTest",
+    "RuntimeControlFixtureDeviceTest",
+    "RuntimeSheetFixtureDeviceTest",
+    "SessionFixtureDeviceTest",
+    "SessionMentionFixtureDeviceTest",
+    "SlashCommandDraftFixtureDeviceTest",
+    "SlashCommandFixtureDeviceTest",
+    "TaskComposerParityDeviceTest",
+    "TaskMarkdownChartParityDeviceTest",
+    "ToolCardFixtureDeviceTest",
+    "VoiceInputFixtureDeviceTest"
+  ],
+  "shards": 4,
+  "skipped": [
+    "ReadAloudFixtureDeviceTest#aTaskReplyReadsAloudAndTheBarStopsIt",
+    "ReadAloudFixtureDeviceTest#bTheMenuOffersStopWhileThatReplyIsReading",
+    "ReadAloudFixtureDeviceTest#cABotChatPostReadsAloud",
+    "ReadAloudFixtureDeviceTest#dGoingToTheBackgroundStopsReading",
+    "ReadAloudFixtureDeviceTest#eAReplyWithNothingToReadSaysSo",
+    "ReadAloudFixtureDeviceTest#fAChineseReplyReadsWithAChineseVoiceOrOffersOne",
+    "ReadAloudFixtureDeviceTest#gEachLanguageSpeaksWithAVoiceOrSaysWhy",
+    "ReadAloudFixtureDeviceTest#hALongReplyIsCutWithANoticeAndStillReads",
+    "HomeNavigationFixtureDeviceTest#assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer",
+    "SessionFixtureDeviceTest#attachmentFailureRetainsBatchThenRetryDispatchesOneReadyGroup"
+  ],
+  "e2e": {
+    "stack": "people-mention-stack.ts",
+    "flow": "flow.sh",
+    "copy": {
+      "PeopleMentionLiveDeviceTest.kt": "apps/android/app/src/androidTest/java/ai/nuphos/android"
+    },
+    "phases": [
+      "light-menu",
+      "dark-menu",
+      "light-deleted",
+      "light-picked"
+    ],
+    "asks": {
+      "stored": 60,
+      "desktop": 420
+    },
+    "pictures": [
+      "light-menu.png",
+      "dark-menu.png",
+      "light-casey.png",
+      "light-picked.png",
+      "light-sent.png",
+      "desktop-casey-inbox.png"
+    ]
+  }
+}
