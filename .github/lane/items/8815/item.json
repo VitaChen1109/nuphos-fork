@@ -82,7 +82,7 @@
         "RESULT reason=1 offline=0 server=0"
       ],
       "light-card-offline": [
-        "RESULT reason=0 offline=0 server=1",
+        "RESULT reason=0 offline=1 server=0",
         "LAYOUT ok=1",
         "CLEARED live=1 text=0"
       ],
@@ -104,7 +104,7 @@
         "RESULT reason=1 offline=0 server=0"
       ],
       "dark-card-offline": [
-        "RESULT reason=0 offline=0 server=1",
+        "RESULT reason=0 offline=1 server=0",
         "LAYOUT ok=1",
         "CLEARED live=1 text=0"
       ],
@@ -119,7 +119,7 @@
         "CLEARED live=1 text=0"
       ],
       "small-card-offline": [
-        "RESULT reason=0 offline=0 server=1",
+        "RESULT reason=0 offline=1 server=0",
         "LAYOUT ok=1",
         "CLEARED live=1 text=0"
       ],

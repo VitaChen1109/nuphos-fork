@@ -36,6 +36,8 @@ gh workflow run android-lane.yml --ref lane/android -f item=<item>
 
 With `e2e.base` the same stack, flow and device test also run on the base, on a runner of their own. Give the same phase the same name on both sides. The test records what is on the screen and passes on both; `expect` says what that has to be on each. The base fails when a phase does not pass, when a fact of the old behaviour is missing, or when a fact only the head expects is there: a crash or a timeout never counts as the old behaviour. The plan refuses an item whose two sides expect the same.
 
+`flow.sh` hides Android's error windows, such as "Pixel Launcher isn't responding", because they cover the app under test. In their place the whole device log is checked: an ANR or a crash of `ai.nuphos.android` or its test package fails the run, on both sides, and so does a log that does not cover the whole flow. Those of other apps are only listed. The log itself is not uploaded.
+
 `items/8789` is a complete example, and `items/8814` one that also runs on the base. `items/check-wrong-names` has a test and a class that do not exist and no E2E: it has to fail.
 
 ## Reading a run

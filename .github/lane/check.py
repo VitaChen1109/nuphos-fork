@@ -9,7 +9,9 @@ check.py total <item dir> <related dir>              the shards together are the
 check.py lint <base.sarif> <head.sarif>              the head adds no lint issue
 check.py scenario <item dir>                         puts the item's E2E files into the checkout, prints the names of its scripts
 check.py asks <item dir> base|head                   the questions for the running stack, each with its seconds
-check.py e2e <item dir> base|head <output dir>       every phase, fact, answer and picture of that side is there and as meant
+check.py e2e <item dir> base|head <output dir> <device log>
+                                                     every phase, fact, answer and picture of that side is there and as meant,
+                                                     and our own app neither crashed nor stopped responding
 check.py verdict <item dir>                          the table; anything that failed or did not run fails it (RESULTS: needs as JSON)
 """
 import collections
@@ -294,7 +296,43 @@ def asks(directory, side):
         print(name, seconds)
 
 
-def e2e(directory, side, output):
+def owned(text):
+    return re.search(r"(?<![\w.])ai\.nuphos\.android(?!\w)", text) is not None
+
+
+def stops(file):
+    """Every ANR and crash in the whole device log. Ours fail; those of other apps, such as the launcher, are only listed."""
+    lines = file.read_text(errors="replace").splitlines() if file.is_file() else []
+    marks = [i for i, line in enumerate(lines) if re.search(r"\blane-log *: flow (begins|ends)$", line)]
+    if [lines[i].split()[-1] for i in marks] != ["begins", "ends"]:
+        bad("the device log does not cover the whole flow, so it cannot show that the app kept running")
+    count = 0
+    for i, line in enumerate(lines):
+        kind = re.search(r"ANR in |FATAL EXCEPTION|>>> \S+ <<<", line)
+        if not kind:
+            continue
+        # What the same thread logs next under the same tag: the process of an exception and the reason of an ANR are there.
+        head = re.match(r"\S+ \S+( +\d+ +\d+) \w (.*?): ", line)
+        entry = [line]
+        for later in lines[i + 1:i + 200] if head else ():
+            same = re.match(r"\S+ \S+( +\d+ +\d+) \w (.*?): ", later)
+            if same and same.groups() == head.groups():
+                entry.append(later)
+            if len(entry) == 4:
+                break
+        who = line[kind.start():].split("Reason:")[0]
+        if kind[0] == "FATAL EXCEPTION":
+            who += next((part for part in entry[1:2] if "Process: " in part), "")
+        count += 1
+        if owned(who):
+            bad("our own app crashed or stopped responding")
+        else:
+            print("of another app, only listed:")
+        print("\n".join("  " + part[:300] for part in entry))
+    print(f"{len(lines)} lines of device log, {count} ANRs and crashes")
+
+
+def e2e(directory, side, output, device_log):
     whole, out = item(directory)["e2e"], pathlib.Path(output)
     it, other = sides(whole)[side], "head" if side == "base" else "base"
     file = out / "phases.tsv"
@@ -325,6 +363,7 @@ def e2e(directory, side, output):
             bad(f"no picture {name}")
         else:
             print(name, "x".join(map(str, struct.unpack(">II", data[16:24]))))
+    stops(pathlib.Path(device_log))
 
 
 def shows(noted, fact):

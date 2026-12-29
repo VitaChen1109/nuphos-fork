@@ -410,7 +410,7 @@ jobs:
         run: |
           cp "$E2E_ARTIFACTS"/*.png "$RUNNER_TEMP/live/" 2>/dev/null || true
           touch "$E2E_ARTIFACTS/done"
-          python3 -I "$LANE/check.py" e2e "$ITEM_DIR" "$SIDE" "$RUNNER_TEMP/live"
+          python3 -I "$LANE/check.py" e2e "$ITEM_DIR" "$SIDE" "$RUNNER_TEMP/live" "$RUNNER_TEMP/device-log.txt"
       # Not the stack's own directory, which holds its sign-ins.
       - name: Check that the output can be public
         id: public

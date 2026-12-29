@@ -56,7 +56,20 @@ function killHost() {
   return 'stopped'
 }
 
-const stack = await startStack()
+// The local stack ends a silent computer's tunnel after 6 s, before the app gives up by itself (8 s), so card-frozen would show
+// the backend's answer instead. Only that timer is longer here; it has to change before the stub loads the backend's config.
+const preload = join(artifacts, 'patient-tunnel.ts')
+const from = (path: string) => JSON.stringify(resolve(import.meta.dirname, path))
+writeFileSync(
+  preload,
+  [
+    `import { LOCAL_STACK_TIMERS } from ${from('../../apps/backend/src/config/local-stack-timers.ts')}`,
+    'LOCAL_STACK_TIMERS.tunnelIdleTimeoutMs = 60_000',
+    `await import(${from('cli-release-stub.ts')})`,
+    '',
+  ].join('\n'),
+)
+const stack = await startStack({ backendStub: { preload, env: {} } })
 const { teamId } = stack
 const call = client(stack.apiUrl, stack.token)
 const api = async (method: string, path: string, body?: object) => {
