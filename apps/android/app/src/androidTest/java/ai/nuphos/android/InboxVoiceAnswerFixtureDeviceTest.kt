@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -79,6 +80,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
     private val rollout = InputRequest("q-rollout", "preference", "When should 1.4 go to everyone?", listOf("Today", "Monday"))
     private val region = InputRequest("q-region", "preference", "Which region should the docs site use?", listOf("Oregon", "Tokyo"))
     private val signIn = InputRequest("q-sign-in", "credential", "Sign in to the build server again?", listOf("Sign in", "Not now"))
+    private val regions = InputRequest("q-regions", "preference", "Which regions ship today?", listOf("Oregon", "Tokyo"), multiSelect = true)
     private val plan = InputRequest("q-plan", "preference", "Two choices for the launch", questions = listOf(
         DecisionQuestion("Who writes the release notes?", listOf("Ada", "Grace")),
         DecisionQuestion("Where do we announce it?", listOf("Blog", "Email")),
@@ -278,6 +280,103 @@ class InboxVoiceAnswerFixtureDeviceTest {
         compose.waitForIdle()
         assertEquals(listOf("q-plan"), sent.map { it.first })
         assertTrue(sent.single().second, "Not Ada" in sent.single().second && "Blog" in sent.single().second)
+    }
+
+    /** On an open form: words typed under the first "Other…". Returns Send. */
+    private fun typeInForm(): SemanticsNodeInteraction {
+        compose.onAllNodesWithTag("bot-question-other")[0].performScrollTo().performClick()
+        answer().performTextInput("Wait")
+        return compose.onNodeWithTag("bot-question-send")
+    }
+    private fun assertNotSent(message: String) {
+        compose.waitForIdle()
+        assertTrue("$message: $sent", sent.isEmpty())
+    }
+    private fun assertSentOnce(id: String, vararg words: String) {
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(listOf(id), sent.map { it.first })
+        for (word in words) assertTrue(sent.single().second, "Str(value=$word)" in sent.single().second)
+    }
+
+    /** A form's Send stays in reach during a recording, and waits for it: its words are not in the form yet. */
+    @Test fun aMultiSelectsSendWaitsForTheRecording() {
+        inbox(regions)
+        open(regions)
+        val send = typeInForm().assertIsEnabled()
+        record()
+        send.performClick()
+        assertNotSent("Send left out what was being said")
+        send.assertIsNotEnabled()
+        for (tag in listOf("bot-question-snooze", "bot-question-dismiss")) compose.onNodeWithTag(tag).assertIsEnabled()
+        capture("form-send-waits")
+        compose.onNodeWithContentDescription("Cancel voice input").performClick()
+        answer().assertTextContains("Wait")
+        send.assertIsEnabled()
+        record()
+        transcribe("until QA signs off")
+        send.assertIsEnabled().performClick()
+        assertSentOnce("q-regions", "Wait until QA signs off")
+    }
+
+    @Test fun aFormsSendWaitsForTheTranscript() {
+        inbox(plan)
+        open(plan)
+        compose.onNodeWithText("Blog").performScrollTo().performClick()
+        val send = typeInForm().assertIsEnabled()
+        record()
+        compose.onNodeWithContentDescription("Transcribe and edit").performClick()
+        compose.onNodeWithText("Transcribing…").assertExists()
+        send.performClick()
+        assertNotSent("Send left out what was being transcribed")
+        send.assertIsNotEnabled()
+        compose.runOnIdle { reply.completeExceptionally(VoiceFailure(0)) }
+        compose.waitUntil(5_000) { shown("Voice input failed. Check your connection and try again.") }
+        compose.onNodeWithText("OK").performClick()
+        answer().assertTextContains("Wait")
+        send.assertIsEnabled()
+        reply = CompletableDeferred()
+        record()
+        transcribe("until QA signs off")
+        answer().assertTextContains("Wait until QA signs off")
+        assertNotSent("Sent without Send")
+        send.assertIsEnabled().performClick()
+        assertSentOnce("q-plan", "Wait until QA signs off", "Blog")
+    }
+
+    /** The return key in the other question's field waits as Send does, then sends as before. */
+    @Test fun returnInAnotherFieldWaitsForTheRecording() = returnWaits("being said") {}
+
+    @Test fun returnInAnotherFieldWaitsForTheTranscript() = returnWaits("being transcribed") {
+        finish()
+        compose.onNodeWithText("Transcribing…").assertExists()
+    }
+
+    // Not by position: the form is still moving with the keyboard.
+    private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
+    private fun finish() = compose.onNodeWithContentDescription("Transcribe and edit").press()
+
+    private fun returnWaits(what: String, stage: () -> Unit) {
+        inbox(plan)
+        open(plan)
+        repeat(2) { compose.onAllNodesWithTag("bot-question-other")[it].performScrollTo().performClick() }
+        val fields = compose.onAllNodesWithTag("bot-question-answer").assertCountEquals(2)
+        fields[0].performTextInput("Wait")
+        fields[1].performTextInput("Our forum")
+        compose.onNodeWithTag("bot-question-send").assertIsEnabled()
+        microphones()[0].press()
+        compose.waitUntil(5_000) { takes.lastOrNull()?.recording == true }
+        stage()
+        // The recording bar covers the first field, so the second is the only one there.
+        answer().assertTextContains("Our forum").performImeAction()
+        assertNotSent("Return left out what was $what")
+        if (takes.single().recording) finish()
+        compose.runOnIdle { reply.complete(Transcript("until QA signs off", "english")) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-voice-bar").fetchSemanticsNodes().isEmpty() }
+        fields[0].assertTextContains("Wait until QA signs off")
+        assertNotSent("Sent without Return")
+        fields[1].performImeAction()
+        assertSentOnce("q-plan", "Wait until QA signs off", "Our forum")
     }
 
     /** The arrow, with a transcription that fails, one without words, and one cancelled on its way. */
