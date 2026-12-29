@@ -1,0 +1,127 @@
+# A one-time trial: the unit and UI tests of one public pull request on GitHub's standard macOS
+# runner. The branch is that pull request's head (HEAD_SHA below) plus this file. The steps follow
+# ci.yml's iOS job and ios-ui.yml, with one build for both kinds of test. Nothing is retried.
+name: iOS hosted trial
+
+on:
+  push:
+    branches: [trial/ios-hosted-tests]
+    paths: [.github/workflows/trial-ios-hosted.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-hosted-trial
+
+jobs:
+  tests:
+    name: iOS related tests (simulator)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      HEAD_SHA: b5f94cf12aa6fb8f2ce1597e76734497e8646650
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check that only this file was added to the pull request's head
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD^)" = "$HEAD_SHA" ]
+          [ "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t.github/workflows/trial-ios-hosted.yml')" ]
+      - name: Show the machine
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          xcodebuild -version
+          echo "image ${ImageOS:-} ${ImageVersion:-}"
+          df -h /
+      # The app binds a Go package as it builds.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - name: Create an iPhone simulator
+        run: |
+          set -euo pipefail
+          type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
+          # The newest iOS that runs that iPhone, as ci.yml and ios-ui.yml pick it.
+          runtime=$(xcrun simctl list runtimes -j | node -e '
+            const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
+              .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
+              .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
+              .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+            console.log(ios.at(-1).identifier)')
+          echo "iPhone 17 Pro on $runtime"
+          xcrun simctl create trial "$type" "$runtime" > "$RUNNER_TEMP/simulator"
+      # Built as ci.yml builds it, before the simulator boots.
+      - name: Build for testing
+        timeout-minutes: 30
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
+      - name: Boot the simulator
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          udid=$(cat "$RUNNER_TEMP/simulator")
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl ui "$udid" appearance light
+          uptime
+      - name: Unit tests
+        timeout-minutes: 15
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            -only-testing:nuphos-iosTests/TableCellAccessibilityTests \
+            -only-testing:nuphos-iosTests/TableSheetAccessibilityTests \
+            -resultBundlePath "$RUNNER_TEMP/unit.xcresult"
+      # A failed unit test does not hide the UI result: this is one trial, not a gate.
+      - name: UI tests
+        if: ${{ !cancelled() && hashFiles('apps/ios/build/Build/Products/*.xctestrun') != '' }}
+        timeout-minutes: 25
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          uptime
+          xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            -testLanguage en -testRegion US \
+            -only-testing:nuphos-iosUITests/MarkdownTableSelectionUITests \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult"
+      # xcodebuild passes when a name matches no test, so the counts are checked too.
+      - name: Check the counts
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          status=0
+          for want in unit:9 ui:5; do
+            kind=${want%:*}
+            [ -d "$RUNNER_TEMP/$kind.xcresult" ] || { echo "::error::$kind did not run"; status=1; continue; }
+            xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/$kind.xcresult" > "$RUNNER_TEMP/$kind-tests.json"
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/$kind.xcresult" |
+              KIND=$kind WANT=${want#*:} node -e '
+                const s = JSON.parse(require("fs").readFileSync(0, "utf8"))
+                console.log(`${process.env.KIND}: passed ${s.passedTests}, skipped ${s.skippedTests}, failed ${s.failedTests}`)
+                if (s.passedTests !== Number(process.env.WANT) || s.skippedTests || s.failedTests) process.exit(1)' || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-hosted-trial
+          path: |
+            ${{ runner.temp }}/unit-tests.json
+            ${{ runner.temp }}/ui-tests.json
+            ${{ runner.temp }}/ui.xcresult
+          retention-days: 7
