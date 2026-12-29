@@ -190,6 +190,24 @@ class ToolCardFixtureDeviceTest {
         compose.onNodeWithTag("artifact-page").assertIsDisplayed()
     }
 
+    /** A design linked from an artifact's page says where it opens instead of leaving for the browser. */
+    @Test fun aDesignLinkedFromAnArtifactSaysToOpenItOnAComputer() {
+        itinerary = "<!doctype html><html><body style='margin:0'><a href='https://nuphos.ai/teams/507f1f77bcf86cd799439011/designs/board-1' " +
+            "style='display:block;height:200vh;padding:24px'>Launch poster</a></body></html>"
+        render(task = true)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("artifact-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-card").performClick()
+        loadedPage()
+        val message = inst.targetContext.getString(R.string.chat_link_open_on_computer)
+        val said = runCatching {
+            inst.uiAutomation.executeAndWaitForEvent({ compose.onNodeWithTag("artifact-page").performClick() }, {
+                it.eventType == android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message }
+            }, 5_000)
+        }.isSuccess
+        assertTrue("Nothing said where the design opens", said)
+        compose.onNodeWithTag("artifact-page").assertIsDisplayed()
+    }
+
     /** The open page's WebView, once it has drawn its document. */
     private fun loadedPage(): WebView {
         fun find(view: View): WebView? = view as? WebView
