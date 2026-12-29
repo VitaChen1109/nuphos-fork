@@ -15,7 +15,7 @@ away() {
   phase "$name" "I8665LiveDeviceTest#afterAnotherWorkspace" -e i8665Phase "$SIDE-$name" -e i8665From "$number" -e i8665Trials "$trials" -e i8665AtOnce "$once" "$@"
   number=$((number + trials + once + 1))
 }
-adb shell cmd uimode night no; sleep 3
+timeout 30 adb shell cmd uimode night no; sleep 3
 # The base already does these right.
 if [ "$SIDE" = head ]; then
 memory normal 10 5
@@ -26,20 +26,20 @@ for i in 1 2 3; do
 done
 # A round trip of 1.5 s, with pictures of the first two trials.
 memory slow-light 10 0 -e i8665Net slow -e i8665Pictures 2
-adb shell cmd uimode night yes; sleep 3
+timeout 30 adb shell cmd uimode night yes; sleep 3
 memory slow-dark 2 0 -e i8665Net slow -e i8665Pictures 2
-adb shell cmd uimode night no; sleep 3
+timeout 30 adb shell cmd uimode night no; sleep 3
 fi
 # A message arrives while the person is in another workspace.
 away switch 5 3 -e i8665Wait 2000
 away switch-light 2 0 -e i8665Wait 8000 -e i8665Net slow -e i8665Pictures 2
-adb shell cmd uimode night yes; sleep 3
+timeout 30 adb shell cmd uimode night yes; sleep 3
 away switch-dark 2 0 -e i8665Wait 8000 -e i8665Net slow -e i8665Pictures 2
-adb shell cmd uimode night no; sleep 3
+timeout 30 adb shell cmd uimode night no; sleep 3
 # Each is a process of its own, as the disk phases are.
 for i in 1 2 3; do
   phase "retry$i" "I8665LiveDeviceTest#afterARefusedRead" -e i8665Phase "$SIDE-retry$i" -e i8665From "$number"
   number=$((number + 1))
 done
-adb pull "/sdcard/Android/data/$app/files/i8665a/." "$out/" || broken=1
+timeout 180 adb pull "/sdcard/Android/data/$app/files/i8665a/." "$out/" || broken=1
 finish

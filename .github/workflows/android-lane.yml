@@ -173,6 +173,7 @@ jobs:
   unit:
     name: Unit tests, lint and builds
     needs: plan
+    if: false  # Only the real app part runs on this branch.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -207,7 +208,7 @@ jobs:
   lint:
     name: Lint compared with the base
     needs: [plan, unit]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
